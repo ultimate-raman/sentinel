@@ -7,7 +7,7 @@
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
 
 ## Next 3 steps
-1. **F0 (finish, human-gated)** — `cp .env.example .env`, add the three API keys, set billing alerts on both frontier accounts. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
+1. **F0 (finish, human-gated)** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
 2. **P0.1** — define the `RootCauseClass` closed taxonomy (SPEC §6.4, §6.6). Before the first LLM call, because five consumers reference it
 3. **P0.2–P0.8** — the provider schema spike (SPEC §2.4). Gates the routing design; ends with ADR-001 written from real conformance data
 
@@ -22,6 +22,7 @@
 - **F4** — `sentinel/common/config.py`, `.env.example`, `make check-keys`, secret-leak tests
 - **F5** — `sentinel/common/ledger.py`, price table, `make cost-report`
 - **F6** — ADR template, ADR-000 (goals/constraints/non-goals), ADR-002 (dev environment)
+- **ADR-006 (2026-08-25)** — two-tier provider strategy: develop free (Gemini + Groq + Cerebras + Ollama), pay ~$10-15 only for the final scored run. `SENTINEL_RUN_TIER=dev|final`, stamped on every ledger line so the tiers can never be silently averaged. Resolves the spec's own §0.4-vs-§2.2 contradiction
 - **F7** — STATUS, learning-log, what-didnt-work, interview-defense, PROGRESS
 - **F8** — pre-commit (ruff format, ruff check, detect-secrets, large-file and private-key checks). Proof passed: a commit carrying a well-known example AWS access-key id was rejected and HEAD did not move. (The literal key is deliberately not written here — the scanner blocks this file if it is, which is itself a nice confirmation)
 - **Spec saved and reconciled (2026-08-25)** — `docs/SPEC.md` added as the read-only source document; the F1 tree and F3 Makefile were built from GRANDPLAN's *references* to it and had drifted. Both now match: §3 layout exactly, and all 35 of §17's targets present
@@ -32,7 +33,8 @@
 - ~~WSL2 vs Git Bash~~ — **decided in F0**, see ADR-002
 
 ## Blockers
-- **API keys.** None of `GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` are set. `cp .env.example .env`, fill in, verify with `make check-keys`. Gates Phase 0 and is the only thing left in Phase F
+- **Free-tier API keys.** `GROQ_API_KEY` and `GOOGLE_API_KEY` are unset. Both are no-card signups. `cp .env.example .env`, fill in, verify with `make check-keys`. Gates Phase 0 (from P0.3 — P0.1 and P0.2 make no LLM calls) and is the only thing left in Phase F.
+  The paid pair (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) is **not** a blocker: per ADR-006 it is needed only for the final scored suite, and `make check-keys` does not fail on it. `make check-keys FINAL=1` when that day comes
 - ~~Docker daemon~~ — **cleared 2026-08-25**
 - ~~Spec §16 not in repo~~ — **cleared 2026-08-25**, `docs/SPEC.md` added and §16 copied into `interview-defense.md` verbatim
 

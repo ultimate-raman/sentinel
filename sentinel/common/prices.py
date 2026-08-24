@@ -37,6 +37,9 @@ class Price:
 _ANTHROPIC = f"anthropic pricing, cached {SOURCE_DATE}"
 _OPENAI = f"developers.openai.com/api/docs/pricing, fetched {SOURCE_DATE}"
 _GROQ = f"groq.com published rates, fetched {SOURCE_DATE}"
+# Free tiers are rate-limited, not metered. They are $0 *while within quota* --
+# re-verify at P0.5 and on every ADR-001 revision; these terms change monthly.
+_FREE_TIER = f"free tier, within quota, verified {SOURCE_DATE}"
 
 # Keyed "provider:model". Only models Sentinel might actually call are listed;
 # add a row before using a model, not after.
@@ -55,11 +58,23 @@ PRICES: dict[str, Price] = {
     "openai:gpt-5": Price(1.25, 10.00, _OPENAI),
     "openai:gpt-5-mini": Price(0.25, 2.00, _OPENAI),
     "openai:gpt-5-nano": Price(0.05, 0.40, _OPENAI),
-    # --- Groq (the cheap high-volume path: corpus generation, distractors) -
+    # --- Groq. NOTE: these are the paid-account rates. Sentinel runs Groq on
+    # the free tier in dev, so real spend is $0 while within quota -- but the
+    # rates are kept accurate so a cost-report models what this WOULD cost at
+    # scale, which is the honest number for the SPEC Q14 answer.
     "groq:llama-3.1-8b-instant": Price(0.05, 0.08, _GROQ),
     "groq:llama-3.3-70b-versatile": Price(0.59, 0.79, _GROQ),
     "groq:llama-4-scout": Price(0.11, 0.34, _GROQ),
     "groq:llama-4-maverick": Price(0.50, 0.77, _GROQ),
+    # --- Free tiers (ADR-006) ---------------------------------------------
+    # Priced at zero DELIBERATELY and by name, never by falling through to the
+    # unknown-model path. A $0 entry here means "this call really is free";
+    # price_source UNKNOWN means "nobody has checked". Those must stay
+    # distinguishable, or the ceiling stops meaning anything.
+    "gemini:gemini-2.5-pro": Price(0.0, 0.0, _FREE_TIER),
+    "gemini:gemini-2.5-flash": Price(0.0, 0.0, _FREE_TIER),
+    "gemini:gemini-2.5-flash-lite": Price(0.0, 0.0, _FREE_TIER),
+    "cerebras:*": Price(0.0, 0.0, _FREE_TIER),
     # --- Local: free, but still ledgered so latency and token counts exist -
     "ollama:*": Price(0.0, 0.0, "local inference, no marginal cost"),
 }

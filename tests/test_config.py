@@ -17,6 +17,7 @@ _FAKE = "sk-test-DO-NOT-LOG-4d1f9c"
 def _settings() -> Settings:
     return Settings(
         groq_api_key=_FAKE,
+        google_api_key=_FAKE,
         openai_api_key=_FAKE,
         anthropic_api_key=_FAKE,
         _env_file=None,
@@ -51,9 +52,38 @@ def test_provider_status_reports_presence_not_values() -> None:
     status = s.provider_status()
     assert status == {
         "groq": True,
+        "gemini": True,
+        "cerebras": False,
         "openai": True,
         "anthropic": True,
         "wandb": False,
         "huggingface": False,
     }
-    assert s.missing_required() == []
+
+
+def test_dev_tier_needs_only_the_free_providers() -> None:
+    """A developer with no paid account must not be blocked (ADR-006)."""
+    s = Settings(groq_api_key=_FAKE, google_api_key=_FAKE, _env_file=None)
+    assert s.missing_dev() == []
+    assert s.missing_final() == ["openai", "anthropic"]
+    assert s.can_run_final() is False
+
+
+def test_final_tier_needs_both_frontier_families() -> None:
+    """One paid provider is not enough: the judge must not share the ranker's
+    family, so a single frontier key cannot produce a defensible score."""
+    s = Settings(groq_api_key=_FAKE, google_api_key=_FAKE, openai_api_key=_FAKE, _env_file=None)
+    assert s.can_run_final() is False
+    assert s.missing_final() == ["anthropic"]
+
+
+def test_run_tier_defaults_to_dev() -> None:
+    assert Settings(_env_file=None).run_tier == "dev"
+
+
+def test_gemini_key_accepts_either_env_name(monkeypatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", _FAKE)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    s = Settings(_env_file=None)
+    assert s.google_api_key is not None
+    assert s.google_api_key.get_secret_value() == _FAKE

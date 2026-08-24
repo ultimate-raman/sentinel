@@ -36,8 +36,8 @@ help: ## Print this grouped listing
 status: ## Current step, cluster health, open blockers
 	@sed -n '1,12p' docs/STATUS.md
 
-check-keys: ## Report which provider keys are set (never prints values)
-	@uv run python -m sentinel.common.check_keys
+check-keys: ## Key presence by tier (never prints values). FINAL=1 to require paid
+	@uv run python -m sentinel.common.check_keys $(if $(FINAL),--final,)
 
 test: ## Run the Python test suite
 	@uv run pytest

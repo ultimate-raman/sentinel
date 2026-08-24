@@ -11,6 +11,7 @@ from sentinel.common.ledger import CallRecord, read, record
 
 REQUIRED_FIELDS = {
     "ts",
+    "run_tier",
     "provider",
     "model",
     "node",
@@ -47,6 +48,21 @@ def test_usd_is_computed_from_the_price_table(tmp_path: Path) -> None:
     # claude-opus-5: $5/1M in, $25/1M out -> 1000*5e-6 + 500*25e-6
     assert line["usd"] == pytest.approx(0.005 + 0.0125)
     assert "anthropic" in line["price_source"]
+
+
+def test_run_tier_is_stamped_on_every_line(tmp_path: Path) -> None:
+    """Dev and final runs use different models. A ledger that cannot tell them
+    apart silently averages two different systems together (ADR-006)."""
+    line = _fake_call(tmp_path / "costs.jsonl")
+    assert line["run_tier"] == "dev"
+
+
+def test_free_tier_is_priced_zero_explicitly_not_by_omission(tmp_path: Path) -> None:
+    """$0 must mean 'verified free', never 'nobody checked'."""
+    line = _fake_call(tmp_path / "costs.jsonl", provider="gemini", model="gemini-2.5-flash")
+    assert line["usd"] == 0.0
+    assert line["price_source"] != "UNKNOWN"
+    assert "free tier" in line["price_source"]
 
 
 def test_unknown_model_is_unpriced_not_free(tmp_path: Path) -> None:
