@@ -7,14 +7,9 @@
 
 @AGENTS.md
 
-If the import above was not resolved by your tool, read **[AGENTS.md](AGENTS.md)**
-now — it is the session contract for this repository and the single source of
-truth. It covers the session-start sequence, the document set, the session-end
-checklist, the project invariants, and the environment facts a fresh session
-cannot guess.
+If your tool did not resolve that import, read [AGENTS.md](AGENTS.md) now — it is
+this repository's session contract and the single source of truth.
 
-**Do not add guidance to this file.** It exists only so Claude Code finds its way to
-`AGENTS.md`, and the generator overwrites it. Change `AGENTS.md` instead.
-
-Machine-local personal overrides belong in `CLAUDE.local.md` / `GEMINI.local.md`,
-which are gitignored — never here, and never as a second shared contract.
+<!-- Generated for Claude Code. Add nothing here: the generator overwrites it and a
+     pre-commit hook fails on drift. Guidance goes in AGENTS.md. Machine-local
+     overrides go in a gitignored *.local.md, never here. -->
