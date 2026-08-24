@@ -33,6 +33,10 @@ POINTERS: dict[str, str] = {
     "GEMINI.md": "Gemini CLI",
 }
 
+# The bare `@AGENTS.md` line is an import directive: tools that support it inline
+# the file's contents rather than relying on the model to choose to go and read
+# it. That is strictly stronger than prose saying "read AGENTS.md", so it comes
+# first. The prose below it is the fallback for tools that do not import.
 TEMPLATE = """<!-- GENERATED FILE -- DO NOT EDIT.
      Source: {source}
      Regenerate: python scripts/sync_agent_docs.py
@@ -40,16 +44,19 @@ TEMPLATE = """<!-- GENERATED FILE -- DO NOT EDIT.
 
 # {title}
 
-Read **[{source}]({source})** — the session contract for this repository. It is
-tool-agnostic on purpose, and it is the single source of truth.
+@{source}
 
-It covers: the session-start sequence, what each document in the set is for and
-who writes it, the non-negotiable session-end checklist, the project invariants,
-and the environment facts a fresh session cannot guess.
+If the import above was not resolved by your tool, read **[{source}]({source})**
+now — it is the session contract for this repository and the single source of
+truth. It covers the session-start sequence, the document set, the session-end
+checklist, the project invariants, and the environment facts a fresh session
+cannot guess.
 
 **Do not add guidance to this file.** It exists only so {tool} finds its way to
-`{source}`, and it is overwritten by the generator. If something needs to
-change, change `{source}`.
+`{source}`, and the generator overwrites it. Change `{source}` instead.
+
+Machine-local personal overrides belong in `CLAUDE.local.md` / `GEMINI.local.md`,
+which are gitignored — never here, and never as a second shared contract.
 """
 
 

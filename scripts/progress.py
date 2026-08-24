@@ -39,6 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLAN = ROOT / "docs" / "GRANDPLAN.md"
 PROGRESS = ROOT / "PROGRESS.md"
+HANDOFF = ROOT / "docs" / "agent-handoff.md"
 
 PHASE_RE = re.compile(r"^## (Phase [^\n]+)$", re.M)
 STEP_RE = re.compile(r"^\*\*([A-Z0-9.]+) · ([^*]+)\*\*$", re.M)
@@ -155,8 +156,41 @@ def print_status(steps, done) -> None:
     tag = git("describe", "--tags", "--abbrev=0")
     print(f"  Last tag: {tag or '(none yet)'}")
     print(f"  Branch:   {git('rev-parse', '--abbrev-ref', 'HEAD')}")
-    print("\n  Read next: docs/STATUS.md (blockers, open questions, human-gated items)")
+    print_handoff()
+    print("  Read next: docs/STATUS.md (blockers, open questions, human-gated items)")
     print()
+
+
+def print_handoff() -> None:
+    """Show the open mid-step resume block, if there is one.
+
+    Git says which *steps* are done. This says what was happening **inside** the
+    one in progress -- which is what a session resumed after a quota reset, in a
+    different tool, with no prior chat, actually needs first.
+    """
+    if not HANDOFF.exists():
+        return
+    text = HANDOFF.read_text(encoding="utf-8")
+    blocks = [b for b in re.split(r"^(?=## \[)", text, flags=re.M) if b.startswith("## [")]
+    open_block = next(
+        (b for b in blocks if re.search(r"\b(OPEN|BLOCKED)\s*$", b.splitlines()[0])), None
+    )
+    if open_block is None:
+        print("\n  No OPEN handoff block — nothing was left mid-step.\n")
+        return
+
+    lines = open_block.strip().splitlines()
+    print("\n  " + "-" * 66)
+    print("  IN PROGRESS — from docs/agent-handoff.md")
+    print(f"  {lines[0].lstrip('# ')}")
+    print("  " + "-" * 66)
+    for key in ("Next step", "Verify command", "Last error / blocker", "In scope"):
+        for ln in lines:
+            if ln.startswith(f"- **{key}:**"):
+                body = ln.split(":**", 1)[1].strip()
+                print(f"    {key + ':':<23}{body[:130]}")
+                break
+    print("  " + "-" * 66 + "\n")
 
 
 def main(argv: list[str]) -> int:

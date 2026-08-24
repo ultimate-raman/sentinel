@@ -36,8 +36,38 @@ cat docs/STATUS.md             # blockers, open questions, human-gated items
 hand-written document in this repo has gone stale, which is exactly the state you should
 assume when picking the project up cold or after a change of tool.
 
-Then **restate the current step's Proof line before writing any code.** If you cannot say
-what would prove the step done, you are not ready to start it.
+**You may not be the agent that started this work.** Do not assume any prior conversation
+exists — it does not. Resume from git and `docs/agent-handoff.md` only. Sessions here end
+mid-step routinely (context limits, quota resets, closing the laptop), so a mid-task resume
+is the normal case, not a special protocol.
+
+Before writing any code, state back:
+
+- the current branch, and which files are already dirty
+- the OPEN handoff item, if there is one
+- **the current step's Proof line** — if you cannot say what would prove the step done, you
+  are not ready to start it
+- the one concrete next action you will take, and the command that will verify it
+
+**If the working tree is dirty from an unfinished run, do not start something new.**
+Continue that work or report it. A fresh agent "tidying up" someone else's half-finished
+step is how a day gets lost.
+
+### Ending a session — especially an unplanned ending
+
+The moment you sense a limit coming, stop implementing and checkpoint:
+
+```bash
+make checkpoint STEP=P1.6                  # or STATUS=BLOCKED
+```
+
+That appends a resume block to `docs/agent-handoff.md` with the git facts filled in and
+the judgement fields left as TODO. **Fill every TODO** — especially `Next step` and
+`Verify command`. A checkpoint with TODOs left in it is worse than none, because it reads
+authoritative and is actually guesswork.
+
+Then commit, even if the work is half-done: `wip: <what is unfinished>` is an accepted
+commit prefix precisely for this. Uncommitted work is invisible to the next session.
 
 ## 2. The document set, and what each one is for
 
@@ -45,7 +75,8 @@ what would prove the step done, you are not ready to start it.
 |---|---|---|
 | `docs/SPEC.md` | What are we building, and why that way? | **Read-only.** The source document |
 | `docs/GRANDPLAN.md` | In what order, in one-sitting steps? | Rarely — only to record a deviation |
-| `docs/STATUS.md` | Where am I *right now*? | Every session end |
+| `docs/STATUS.md` | Where am I *right now*, at step level? | Every session end |
+| `docs/agent-handoff.md` | What was happening *inside* the step in progress? | `make checkpoint`, append-only |
 | `PROGRESS.md` | Which of the 117 steps are done? | **Generated** from git — `make progress` |
 | `docs/learning-log.md` | What did I learn, and what will I be asked? | Every session end, 3 sentences per step |
 | `docs/what-didnt-work.md` | What did I try that failed, and why? | **The day it fails.** Never reconstructed |
@@ -89,6 +120,21 @@ felt small.
 - **When cutting, follow the cut ladder** in `GRANDPLAN.md` §3 — it was written cold, in
   advance, precisely so the decision is not made at 11pm on a Sunday.
 
+### Never
+
+- **Never start a second step while a handoff item is OPEN.** Finish it, or mark it
+  `BLOCKED` with the reason.
+- **Never rewrite `docs/agent-handoff.md` history** — append. A superseded block is closed
+  by writing a newer one above it. How the work actually went is the point of the file.
+- **Never hand-edit a generated file** (see §6) — the change is silently overwritten.
+- **Never commit secrets, `.env`, or a `*.local.md` overlay.** Personal overrides go in
+  `CLAUDE.local.md` / `GEMINI.local.md`, which are gitignored — never a second shared
+  contract the next agent cannot see.
+- **Never rewrite this file to get unstuck.** If `AGENTS.md` seems wrong, say so and stop.
+  An agent editing its own instructions mid-task poisons every tool that comes after it.
+- **Never change `SPEC.md`.** It is the read-only source; deviations are recorded in
+  `GRANDPLAN.md` §2.
+
 ## 5. Environment facts a fresh session will not guess
 
 - Windows 11, **Git Bash with Windows-native binaries**, repo on NTFS (ADR-002).
@@ -115,6 +161,10 @@ felt small.
   `docs/SPEC.md`). Pre-commit hooks fail on drift in the first three.
 - **Your work is only recoverable once it is committed with its step ID.** `make status`
   derives everything from git; uncommitted work is invisible to the next session, whoever
-  or whatever it is.
+  or whatever it is. The one exception is a filled-in handoff block, which is exactly why
+  `make checkpoint` exists.
+- **You are one stream of work, not a team.** There are no roles here — whichever tool has
+  quota picks up the next step. Do not assume you were "the planner" or "the reviewer" last
+  time, and do not encode tool-specific roles anywhere in this repo.
 - Long prose files: write them directly. Piping prose through a shell heredoc has already
   failed once here (see `what-didnt-work.md`).

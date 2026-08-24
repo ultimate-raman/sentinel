@@ -5,13 +5,16 @@
 
 # GEMINI
 
-Read **[AGENTS.md](AGENTS.md)** — the session contract for this repository. It is
-tool-agnostic on purpose, and it is the single source of truth.
+@AGENTS.md
 
-It covers: the session-start sequence, what each document in the set is for and
-who writes it, the non-negotiable session-end checklist, the project invariants,
-and the environment facts a fresh session cannot guess.
+If the import above was not resolved by your tool, read **[AGENTS.md](AGENTS.md)**
+now — it is the session contract for this repository and the single source of
+truth. It covers the session-start sequence, the document set, the session-end
+checklist, the project invariants, and the environment facts a fresh session
+cannot guess.
 
 **Do not add guidance to this file.** It exists only so Gemini CLI finds its way to
-`AGENTS.md`, and it is overwritten by the generator. If something needs to
-change, change `AGENTS.md`.
+`AGENTS.md`, and the generator overwrites it. Change `AGENTS.md` instead.
+
+Machine-local personal overrides belong in `CLAUDE.local.md` / `GEMINI.local.md`,
+which are gitignored — never here, and never as a second shared contract.
