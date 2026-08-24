@@ -1,0 +1,52 @@
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python-version
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- Secrets ------------------------------------------------------------
+.env
+.env.local
+*.pem
+*.key
+!platform/**/*.key.example
+
+# --- JVM ----------------------------------------------------------------
+target/
+.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# --- Node (Phase 6 only) ------------------------------------------------
+node_modules/
+dist/
+.next/
+
+# --- Large result blobs -------------------------------------------------
+# Run records are reproducible output, not source. Summaries are promoted
+# into docs/results/ by hand; the raw trees stay local.
+eval/results/*/
+!eval/results/.gitkeep
+baselines/versions/*/
+!baselines/versions/.gitkeep
+knowledge/corpus/*.md
+!knowledge/corpus/.gitkeep
+*.parquet
+*.duckdb
+*.sqlite
+*.sqlite3
+
+# --- Ledgers (append-only local telemetry) ------------------------------
+costs.jsonl
+deploys.jsonl
+
+# --- Local tooling ------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+kubeconfig
