@@ -18,6 +18,26 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-25 04:10 IST] P0.2 — The four schemas — OPEN
+
+- **Last tool:** Claude Code — stopped at a clean boundary after committing P0.1. P0.2 is **not started**.
+- **Branch:** `master`
+- **Goal of this step:** `TriageResult`, `Evidence`, `Hypothesis`, `Remediation` per SPEC §6.4, with constraints (400-char observation cap on `Evidence.observation`, confidence 0-1 on `Hypothesis.confidence`, ≥1 `supporting_evidence` on `Hypothesis`). `Hypothesis.root_cause_class` uses the `RootCauseClass` enum from `agent/models.py` (P0.1, committed at `0647945`).
+- **Proof line (how this step closes):** `model_json_schema()` prints for each; a deliberately invalid instance raises `ValidationError`.
+- **Verify command:** `source scripts/env.sh && uv run pytest tests/test_schemas.py` (file does not exist yet — create it)
+- **In scope:** a new module for the four schemas (SPEC §6.4 defines them alongside `InvestigationState`, but that TypedDict and `RecalledIncident`/`GroundingReport`/`ModelCall` are later steps — build only `TriageResult`, `Evidence`, `Hypothesis`, `Remediation` now), plus `tests/test_schemas.py`. Do not touch `agent/models.py` except to import `RootCauseClass` from it.
+- **Done so far:**
+  - Nothing. Step not started.
+- **Not done:**
+  - `Evidence`, `Hypothesis`, `Remediation` per SPEC §6.4 lines 741-776 (read that block directly — the field lists and constraints are there verbatim)
+  - `TriageResult` — SPEC §6.4 shows it referenced (`triage: TriageResult` in `InvestigationState`) but does not print its field list in the excerpt read so far; search SPEC.md for its definition before assuming a shape
+  - The `model_json_schema()` smoke test and the invalid-instance `ValidationError` test
+- **Last error / blocker:** none. P0.2 makes no LLM call — no keys needed.
+- **Next step:** Grep SPEC.md for `class TriageResult` to find its field definition (not yet located in this session), then write the four schemas per §6.4's constraints.
+- **Dirty files at checkpoint:**
+  - (clean — work is committed)
+- **HEAD at checkpoint:** `0647945` P0.1: closed RootCauseClass taxonomy and mechanism registry
+
 ## [2026-08-25 01:02 IST] P0.1 — The closed taxonomy — OPEN
 
 - **Last tool:** Claude Code — stopped at a clean boundary. P0.1 is **not started**; this block exists so the next session (either harness) can begin without re-deriving context.

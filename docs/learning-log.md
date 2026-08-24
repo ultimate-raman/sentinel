@@ -242,3 +242,27 @@ Per-tool files are generated pointers with no content, a pre-commit hook fails i
 drifts, and the check was verified by deliberately corrupting `CLAUDE.md` and watching it
 fire. That is the third time in this project that the answer to "remember to X" has been
 to make X mechanical, after the price-table `UNKNOWN` path and the `run_tier` stamp.
+
+---
+
+## P0.1 · The closed taxonomy — 2026-08-25
+
+**Learned.** SPEC §5.3 gives `root_cause_class` explicitly only for the four families with
+held-out variants; the standalone faults (F02, F03, F07–F13) had to be mapped by reading
+each fault's one-line description against the 13-member enum. Doing that mapping turned up
+a clean result: all 13 classes are earned by exactly one planned fault or family, with
+nothing left over — which is itself a check that the taxonomy was sized correctly, encoded
+as `test_every_class_is_earned_by_at_least_one_planned_fault`.
+
+**Surprised.** F03 ("OOMKill from unbounded result set") and F04 ("GC death spiral") both
+sound like "memory," but only F04 is `memory_pressure` — F03 is `resource_misconfiguration`
+because the failure is a limit that never accounted for the legitimate query shape, not
+allocation churn from a leak. The enum forces that distinction to be made explicit instead
+of left as two faults quietly sharing a class.
+
+**Would be asked.** "How do you know the enum is complete before the fault catalog (Phase
+2) exists?" — it isn't provably complete, but P0.1's test hardcodes the *planned* mapping
+from SPEC §5.3 and fails if a class goes unused or a fault can't be classified, so the gap
+between plan and enum is a red test, not a silent mismatch discovered three phases later.
+F14 is deliberately left out of that mapping — forcing its class now would defeat the point
+of a generalization test authored after the agent is frozen (§5.7).
