@@ -2,8 +2,8 @@
 """Append a resume block to docs/agent-handoff.md. Run it when a session is dying.
 
 **The gap this fills.** `scripts/progress.py` derives progress from commits, which
-answers "which steps are done" and cannot go stale. It says nothing about what is
-happening *inside* a step -- and ladder steps here are 30 minutes to 3 hours, so a
+answers "which steps are done". It says nothing about what is happening *inside*
+a step -- and ladder steps here are 30 minutes to 3 hours, so a
 session that ends early (context limit, quota, closing the laptop) dies mid-step.
 That is the normal case, not an exception.
 
@@ -41,6 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HANDOFF = ROOT / "docs" / "agent-handoff.md"
 PLAN = ROOT / "docs" / "GRANDPLAN.md"
+PROGRESS = ROOT / "PROGRESS.md"
 
 STATUSES = ("OPEN", "BLOCKED", "READY", "DONE")
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -138,6 +139,18 @@ def verify() -> int:
     while the block still says TODO, which is the difference between a habit and a
     guarantee.
     """
+    # Regenerate the derived progress snapshot here rather than making it a
+    # separate thing to remember. The public surface is three targets --
+    # status, checkpoint, verify -- and every derived file should be refreshed
+    # by one of them. Imported lazily: progress imports this module.
+    from progress import completed_steps, load_steps, render_progress
+
+    steps, done = load_steps(), completed_steps()
+    expected = render_progress(steps, done)
+    if not PROGRESS.exists() or PROGRESS.read_text(encoding="utf-8") != expected:
+        PROGRESS.write_text(expected, encoding="utf-8", newline="\n")
+        print(f"PROGRESS.md refreshed from git ({sum(1 for _, s, _ in steps if s in done)} done).")
+
     block = latest_open()
     if block is None:
         print(

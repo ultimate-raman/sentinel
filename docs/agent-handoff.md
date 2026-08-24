@@ -18,7 +18,36 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
-## [2026-08-25 00:40 IST] P0.1 — The closed taxonomy — OPEN
+## [2026-08-25 01:02 IST] P0.1 — The closed taxonomy — OPEN
+
+- **Last tool:** Claude Code — stopped at a clean boundary. P0.1 is **not started**; this block exists so the next session (either harness) can begin without re-deriving context.
+- **Branch:** `master`
+- **Goal of this step:** `agent/models.py` with `RootCauseClass` (pool_exhaustion, memory_pressure, cpu_saturation, cpu_throttling, kafka_lag, partition_skew, config_error, deploy_regression, dependency_latency, data_correctness, network_failure, resource_misconfiguration, no_fault_detected) and a MechanismClass registry keyed by family.
+- **Proof line (how this step closes):** a test asserts every planned catalog fault's class exists in the enum.
+- **Verify command:** `source scripts/env.sh && uv run pytest tests/test_models.py`
+- **In scope:** `agent/models.py`, `tests/test_models.py`. Nothing else — P0.2's four schemas are a *separate* step and a separate commit.
+- **Done so far:**
+  - Nothing. Step not started.
+- **Not done:**
+  - The `RootCauseClass` enum
+  - The `MechanismClass` registry keyed by family (`pool_exhaustion`, `memory_pressure`, `cpu_saturation`, `kafka_lag` — SPEC §5.3)
+  - The test asserting every planned catalog fault's class exists in the enum (catalog is SPEC §5.3)
+- **Last error / blocker:** none. **P0.1 makes no LLM call**, so it needs no API keys. The free-tier keys (Groq + Gemini) are first needed at P0.3.
+- **Next step:** Write `agent/models.py` with the `RootCauseClass` enum (13 members, listed in the Goal line above). Read GRANDPLAN P0.1 and SPEC §6.4/§6.6 first — the enum is closed on purpose, so an invented class becomes a parse error rather than a silent wrong answer.
+- **Dirty files at checkpoint:**
+  - `M .gitignore`
+  - `M .pre-commit-config.yaml`
+  - `M AGENTS.md`
+  - `D GEMINI.md`
+  - `M PROGRESS.md`
+  - `M docs/agent-handoff.md`
+  - `M docs/environment.md`
+  - `M scripts/checkpoint.py`
+  - `M scripts/progress.py`
+  - `M scripts/sync_agent_docs.py`
+- **HEAD at checkpoint:** `90057ff` docs: trim the generated wrapper -- imports do not reduce context
+
+## [2026-08-25 00:40 IST] P0.1 — The closed taxonomy — DONE (superseded, kept for history)
 
 - **Last tool:** Claude Code — stopped at a natural boundary, not cut off. P0.1 is scaffolded here but **not started**; this block exists so the next session can begin without re-deriving context.
 - **Branch:** `master`

@@ -72,7 +72,7 @@ namespace portions in the import system's resolution order.
 | ruff format / ruff check | Style and lint. Both autofix, which means a first commit attempt can fail and need re-staging — that is normal |
 | detect-secrets | Credentials, against a committed baseline. **Covers prose too** — do not paste an example key into a Markdown file |
 | detect-private-key, check-added-large-files (1 MB), check-yaml, check-merge-conflict | The usual |
-| agent-docs-in-sync | `CLAUDE.md` / `GEMINI.md` match the `AGENTS.md` generator |
+| agent-docs-in-sync | `CLAUDE.md` matches the `AGENTS.md` generator |
 | progress-derived-from-git | `PROGRESS.md` matches git history |
 | commit-msg-names-step | Commit subject names a real ladder step |
 

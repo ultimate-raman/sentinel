@@ -20,11 +20,19 @@ steps is *derivable*, and this script derives it.
 `--status` reads only git and GRANDPLAN.md, so it is correct even if every
 hand-written document in the repo is stale.
 
-**What this does not claim.** A commit prefixed `P1.6:` means the step was
-committed, which the project defines as requiring its Proof line to have passed.
-The script cannot verify the proof actually ran -- it reports what was claimed,
-attributably, with a SHA. That is strictly more than an unticked checkbox tells
-you, and it is honest about which of the two it is.
+**What this does NOT claim.** "Derived" is not the same as "cannot be wrong".
+Three things defeat it, and `--status` warns about the one it can see:
+
+  1. **Uncommitted work is invisible.** The most common case by far -- hence the
+     loud dirty-tree warning.
+  2. **`git commit --no-verify`** skips the commit-msg hook, so a subject can
+     land without a step ID and tick nothing.
+  3. **Rewritten history** (rebase, amend, force-push) changes what is derivable.
+
+And a tick means the step was *committed*, which the project defines as requiring
+its Proof line to have passed. The script cannot verify the proof actually ran --
+it reports what was claimed, attributably, with a SHA. That is strictly more than
+an unticked checkbox tells you, and it is honest about which of the two it is.
 
 Stdlib only: this runs under bare `python` from hooks and Make, with no venv.
 """
@@ -99,7 +107,12 @@ def render_progress(steps, done) -> str:
         ">",
         "> Steps are ticked from **git history**, not by hand: a step counts as done when a",
         "> commit subject is prefixed with its ID, which `scripts/check_commit_msg.py`",
-        "> enforces. That is why this file cannot silently fall behind the code.",
+        "> enforces. That is why this file does not drift from the code the way a",
+        "> hand-ticked list does.",
+        ">",
+        "> It is *derived*, not infallible. Uncommitted work is invisible, `--no-verify`",
+        "> bypasses the commit-msg hook, and rewritten history changes what is derivable.",
+        "> `make status` warns on a dirty tree for exactly this reason.",
         ">",
         "> A tick means the step was committed — and the project defines a step as done only",
         "> when its Proof line has passed. It records what was claimed, with a SHA to check.",
@@ -149,15 +162,20 @@ def print_status(steps, done) -> None:
     for line in git("log", "--format=  %h  %ad  %s", "--date=short", "-8").splitlines():
         print(line)
 
-    dirty = git("status", "--porcelain")
-    print(f"\n  Working tree: {'DIRTY' if dirty else 'clean'}")
-    if dirty:
-        for line in dirty.splitlines()[:10]:
-            print(f"    {line}")
-
     tag = git("describe", "--tags", "--abbrev=0")
+    print(f"\n  Branch:   {git('rev-parse', '--abbrev-ref', 'HEAD')}")
     print(f"  Last tag: {tag or '(none yet)'}")
-    print(f"  Branch:   {git('rev-parse', '--abbrev-ref', 'HEAD')}")
+
+    dirty = git("status", "--porcelain")
+    if dirty:
+        print(f"\n  !! WORKING TREE DIRTY — {len(dirty.splitlines())} file(s) uncommitted.")
+        print("     This view is derived from COMMITS, so none of the work below is")
+        print("     reflected in it. Do not start something new on a tree left dirty by")
+        print("     an unfinished run — continue it, or report it.")
+        for line in dirty.splitlines()[:10]:
+            print(f"       {line}")
+    else:
+        print("  Working tree: clean")
     print_current_step(steps, done)
     print_handoff()
     print("  Read next: docs/STATUS.md (blockers, open questions, human-gated items)")
@@ -228,6 +246,19 @@ def print_handoff() -> None:
                 body = ln.split(":**", 1)[1].strip()
                 print(f"    {key + ':':<23}{body[:130]}")
                 break
+
+    # A block written before later commits landed may describe a world that no
+    # longer exists. Cheap to detect, and the failure is otherwise silent.
+    m = re.search(r"HEAD at checkpoint:\*\*\s*`([0-9a-f]+)`", open_block)
+    if m:
+        recorded, head = m.group(1), git("rev-parse", "--short", "HEAD")
+        if head and not head.startswith(recorded) and not recorded.startswith(head):
+            behind = git("rev-list", "--count", f"{recorded}..HEAD") or "?"
+            print(
+                f"\n    !! STALE: block was written at {recorded}, HEAD is now {head}"
+                f" ({behind} commit(s) later)."
+            )
+            print("       Re-read it against the current tree before trusting the next step.")
     print("  " + "-" * 66 + "\n")
 
 

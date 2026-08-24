@@ -27,10 +27,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "AGENTS.md"
 
-# tool file -> the tool it exists for
+# tool file -> the tool it exists for.
+#
+# Two harnesses, deliberately: Codex reads AGENTS.md directly, and Claude Code
+# loads AGENTS.md because CLAUDE.md imports it. Nothing else is in scope. Adding
+# a third tool later is one line here plus one path in the hook's `files` regex --
+# which is the argument for not carrying a speculative one now.
 POINTERS: dict[str, str] = {
     "CLAUDE.md": "Claude Code",
-    "GEMINI.md": "Gemini CLI",
 }
 
 # The bare `@AGENTS.md` line is an import directive: tools that support it inline

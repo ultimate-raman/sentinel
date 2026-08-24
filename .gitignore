@@ -50,11 +50,8 @@ deploys.jsonl
 # AGENTS.md and it is committed; these are for one person on one machine and
 # must never become a second source of truth the next agent cannot see.
 CLAUDE.local.md
-GEMINI.local.md
 AGENTS.override.md
 .claude/settings.local.json
-.gemini/
-.antigravity/
 
 # --- Local tooling ------------------------------------------------------
 .DS_Store

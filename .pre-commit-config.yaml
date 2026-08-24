@@ -37,9 +37,9 @@ repos:
         args: [--baseline, .secrets.baseline]
         exclude: ^(uv\.lock|\.env\.example)$
 
-  # Local. One source of truth for agent instructions: AGENTS.md. The per-tool
-  # files (CLAUDE.md, GEMINI.md) are generated pointers with no content of their
-  # own, so a different agent on a different day cannot leave one of them stale.
+  # Local. One source of truth for agent instructions: AGENTS.md. CLAUDE.md is a
+  # generated wrapper that imports it -- Claude Code's loader reads CLAUDE.md, not
+  # AGENTS.md -- so a different agent on a different day cannot leave it stale.
   - repo: local
     hooks:
       - id: agent-docs-in-sync
@@ -47,7 +47,7 @@ repos:
         entry: python scripts/sync_agent_docs.py --check
         language: system
         pass_filenames: false
-        files: ^(AGENTS\.md|CLAUDE\.md|GEMINI\.md|scripts/sync_agent_docs\.py)$
+        files: ^(AGENTS\.md|CLAUDE\.md|scripts/sync_agent_docs\.py)$
       - id: commit-msg-names-step
         name: commit subject names a ladder step
         entry: python scripts/check_commit_msg.py

@@ -4,7 +4,12 @@
 >
 > Steps are ticked from **git history**, not by hand: a step counts as done when a
 > commit subject is prefixed with its ID, which `scripts/check_commit_msg.py`
-> enforces. That is why this file cannot silently fall behind the code.
+> enforces. That is why this file does not drift from the code the way a
+> hand-ticked list does.
+>
+> It is *derived*, not infallible. Uncommitted work is invisible, `--no-verify`
+> bypasses the commit-msg hook, and rewritten history changes what is derivable.
+> `make status` warns on a dirty tree for exactly this reason.
 >
 > A tick means the step was committed — and the project defines a step as done only
 > when its Proof line has passed. It records what was claimed, with a SHA to check.
