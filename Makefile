@@ -37,7 +37,7 @@ status: ## Current step, cluster health, open blockers
 	@sed -n '1,12p' docs/STATUS.md
 
 check-keys: ## Report which provider keys are set (never prints values)
-	$(call TODO,F4)
+	@uv run python -m sentinel.common.check_keys
 
 test: ## Run the Python test suite
 	@uv run pytest
