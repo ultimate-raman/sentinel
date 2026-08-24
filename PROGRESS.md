@@ -18,14 +18,14 @@
 ## Phase F — Foundations
 
 - [ ] **F0** — Close the environment gaps
-- [x] **F1** — Repository skeleton  `75fedb0`
-- [x] **F2** — Python project  `0a5768c`
-- [x] **F3** — The Makefile as an interface contract  `2038051`
-- [x] **F4** — Secrets and config  `a0027e5`
-- [x] **F5** — Cost and call ledger — before the first LLM call  `c5a75d3`
-- [x] **F6** — ADR discipline  `5d66640`
-- [x] **F7** — Tracking documents  `a09a105`
-- [x] **F8** — Guardrails on the repo itself  `07d24fb`
+- [x] **F1** — Repository skeleton  `bea773d`
+- [x] **F2** — Python project  `81af3bf`
+- [x] **F3** — The Makefile as an interface contract  `dad6933`
+- [x] **F4** — Secrets and config  `17e4787`
+- [x] **F5** — Cost and call ledger — before the first LLM call  `5c857b5`
+- [x] **F6** — ADR discipline  `a1bb6c0`
+- [x] **F7** — Tracking documents  `b54079f`
+- [x] **F8** — Guardrails on the repo itself  `20e6b63`
 
 ## Phase 0 — Provider schema spike
 
