@@ -8,14 +8,24 @@ phase cold.
 This is the tool-agnostic entry point, and the **single source of truth** for agent
 instructions.
 
-`AGENTS.md` is read natively by most agents (Codex CLI, Copilot, Cursor, Windsurf, Amp,
-Devin, Aider, Zed, Jules, VS Code, JetBrains Junie, and Claude Code). Two tools want their
-own filename: Claude Code prefers `CLAUDE.md`, and Gemini CLI reads *only* `GEMINI.md`.
+`AGENTS.md` is read natively by Codex CLI, Copilot, Cursor, Windsurf, Amp, Devin, Aider,
+Zed, Jules, VS Code, JetBrains Junie, and Antigravity. Two tools need their own filename:
 
-**Both of those are generated pointers with no content of their own**, produced by
+- **Claude Code reads `CLAUDE.md`, not `AGENTS.md`** — stated plainly in its docs. The
+  documented bridge is a `CLAUDE.md` containing an `@AGENTS.md` import, which is what we
+  generate. A symlink also works, but the docs say to use the import on Windows, where
+  symlinks need Administrator or Developer Mode. **Do not delete `CLAUDE.md`.**
+- **Gemini CLI** reads only `GEMINI.md`.
+
+**Both are generated files with no content of their own**, produced by
 `scripts/sync_agent_docs.py` and verified by a pre-commit hook. Guidance never goes in a
 per-tool file — whichever file the current tool does not read is the one that goes stale
 silently, and the next agent then works from outdated instructions. Put it here.
+
+Keep this file **under 200 lines**: it is loaded into context every session by every tool,
+and Claude Code's docs note that longer files reduce adherence. Reference material belongs
+in `docs/`. (The generated header comment is an HTML comment, which Claude Code strips
+before injection, so it costs nothing.)
 
 ```bash
 python scripts/sync_agent_docs.py           # regenerate the pointers
@@ -98,7 +108,9 @@ thin eval harness moves to Phase 2.5, which overrides the spec's own Q19.
 4. `make progress` — regenerates `PROGRESS.md` from git. Do not hand-edit it. Only commit a step's work once its Proof line has actually executed; the tick follows from the commit
 5. If a number landed, paste it into `docs/interview-defense.md` over its placeholder
 6. If something failed and got abandoned, write it into `what-didnt-work.md` **now**
-7. From Phase 4 onward: `make cost-report`, and check it against the $50 ceiling
+7. `make verify` — runs every gate at once (tests, lint, format, and all three drift
+   checks). This is the single command to run before handing the repo to another tool
+8. From Phase 4 onward: `make cost-report`, and check it against the $50 ceiling
 
 A session that ends without steps 1–3 has lost state. Do not skip them because the work
 felt small.
@@ -134,20 +146,22 @@ felt small.
   An agent editing its own instructions mid-task poisons every tool that comes after it.
 - **Never change `SPEC.md`.** It is the read-only source; deviations are recorded in
   `GRANDPLAN.md` §2.
+- **Never push, merge to `main`, or force-push without an explicit human yes.** Committing
+  on the working branch is expected; anything that leaves the machine is not.
+- **Never change a database migration, an auth path, or a public API shape** without an
+  explicit human yes, even if a step seems to call for it.
 
 ## 5. Environment facts a fresh session will not guess
 
-- Windows 11, **Git Bash with Windows-native binaries**, repo on NTFS (ADR-002).
-- `source scripts/env.sh` is required — winget writes the toolchain into the persisted user
-  PATH, but a shell started before the install inherits a stale copy, and a raw Windows path
-  in a POSIX `PATH` splits on its own drive-letter colon.
-- `JAVA_HOME` is pinned **per project** to JDK 21. The user-level global still points at
-  jdk-17 and is deliberately left alone.
-- Python is managed by `uv`, pinned to 3.12. Run things as `uv run <cmd>`.
-- Dependency groups: `agent`, `eval`, `ml`, `dev`. **The eval path must never need torch.**
-- `make` is ezwinports GNU make; it resolves `/usr/bin/sh` correctly from Git Bash.
-- pre-commit runs ruff format, ruff check, and detect-secrets. The secret scan covers prose
-  too — do not paste example credentials into a Markdown file.
+- **`source scripts/env.sh` first, every session.** Without it the toolchain is not on PATH
+  and Java is the wrong version. Windows 11 + Git Bash + Windows-native binaries (ADR-002).
+- **Run Python as `uv run <cmd>`.** Pinned to 3.12.
+- **The secret scanner covers prose.** Do not paste an example credential into a Markdown
+  file — it will block the commit.
+- **ruff autofixes on commit**, so a first `git commit` can fail and need re-staging. Normal.
+
+Everything else — full toolchain versions, why the PATH problem exists, dependency-group
+rules, the complete hook list — is in [`docs/environment.md`](docs/environment.md).
 
 ## 6. If you are an AI agent
 

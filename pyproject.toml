@@ -62,6 +62,11 @@ addopts = "-q --strict-markers"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# *.md is excluded deliberately. ruff formats Python code blocks inside Markdown,
+# and docs/SPEC.md is the verbatim source document -- reformatting it would edit
+# a file this project treats as read-only history. The code blocks in the docs are
+# illustrative, not compiled.
+extend-exclude = ["*.md"]
 exclude = ["platform/services", "knowledge/runbooks", "knowledge/postmortems"]
 
 [tool.ruff.lint]

@@ -36,6 +36,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from checkpoint import latest_open, step_details
+
 ROOT = Path(__file__).resolve().parent.parent
 PLAN = ROOT / "docs" / "GRANDPLAN.md"
 PROGRESS = ROOT / "PROGRESS.md"
@@ -156,9 +158,45 @@ def print_status(steps, done) -> None:
     tag = git("describe", "--tags", "--abbrev=0")
     print(f"  Last tag: {tag or '(none yet)'}")
     print(f"  Branch:   {git('rev-parse', '--abbrev-ref', 'HEAD')}")
+    print_current_step(steps, done)
     print_handoff()
     print("  Read next: docs/STATUS.md (blockers, open questions, human-gated items)")
     print()
+
+
+def print_current_step(steps, done) -> None:
+    """Print the current step in full -- and only that one.
+
+    An agent should not have to read a 67 KB ladder to learn what it is doing.
+    The current step is the one named by the OPEN handoff block if there is one,
+    otherwise the first step with no commit.
+    """
+    current = None
+    block = latest_open()
+    if block:
+        m = re.search(r"\]\s*([A-Z0-9.]+)\s*—", block.splitlines()[0])
+        if m:
+            current = m.group(1)
+    if current is None:
+        current = next((sid for _, sid, _ in steps if sid not in done), None)
+    if current is None:
+        return
+
+    title, build, proof = step_details(current)
+    print("\n  " + "=" * 66)
+    print(f"  CURRENT STEP — {current}: {title}")
+    print("  " + "=" * 66)
+    for label, body in (("Build", build), ("Proof", proof)):
+        print(f"    {label}:")
+        words, line = body.split(), "     "
+        for w in words:
+            if len(line) + len(w) > 76:
+                print(line)
+                line = "     "
+            line += " " + w
+        if line.strip():
+            print(line)
+    print("  " + "=" * 66)
 
 
 def print_handoff() -> None:

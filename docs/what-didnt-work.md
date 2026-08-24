@@ -74,6 +74,34 @@ Heredocs stay for code and config, where the content is already shell-safe.
 
 ---
 
+## Editing Python source via `python - <<'PY'` string replacements containing `\n`
+
+**Symptom.** Three separate times, a scripted edit that inserted Python code containing
+`"\n"` inside a string literal produced a file with a **real newline inside the literal**:
+
+```python
+    print("
+  " + "=" * 66)          # SyntaxError: unterminated string literal
+```
+
+The first occurrence silently did nothing (the replacement simply failed to match, so
+`make status` printed no handoff block and looked merely unimplemented). The second and
+third broke the file outright.
+
+**Diagnosis.** Escaping has to survive two layers — the heredoc and the Python string
+literal — and `\n` versus `\\n` inverts depending on whether the replacement string is
+raw, which is easy to get wrong and gives no warning when you do. Worse, the *failure
+modes differ*: a mismatched search string fails silently, while a mangled replacement
+fails loudly. The silent one cost the most time, because it looked like a feature that
+had not been written rather than an edit that had not applied.
+
+**Resolution.** Scripted find-and-replace is fine for plain config, but any Python
+containing escape sequences gets edited with a direct file edit instead. The wider rule
+is the useful one: **prefer the tool that fails loudly.** A silent no-op edit is the most
+expensive kind of bug, because nothing points at it.
+
+---
+
 ## Building the repo skeleton from the plan's *references* to the spec instead of the spec
 
 **Symptom.** F1 and F3 were built while `docs/SPEC.md` was not in the repository, by

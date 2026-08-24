@@ -21,6 +21,7 @@ checkpoint -- it reads authoritative and is guesswork.
     python scripts/checkpoint.py P1.6              # scaffold a block for a step
     python scripts/checkpoint.py P1.6 --status BLOCKED
     python scripts/checkpoint.py --show            # print the latest OPEN block
+    python scripts/checkpoint.py --verify          # fail unless a block exists AND is filled
 
 Append-only. History is never rewritten: a superseded block is closed by writing a
 newer one above it, so the record of how the work actually went survives.
@@ -129,7 +130,43 @@ def latest_open() -> str | None:
     return None
 
 
+def verify() -> int:
+    """Fail unless an OPEN/BLOCKED block exists and every TODO has been filled.
+
+    `make checkpoint` cannot write the judgement fields -- only the session that
+    did the work knows the next action. What it CAN do is refuse to report success
+    while the block still says TODO, which is the difference between a habit and a
+    guarantee.
+    """
+    block = latest_open()
+    if block is None:
+        print(
+            "No OPEN or BLOCKED block in docs/agent-handoff.md.\n"
+            "The next session would have nothing to resume from. Create one:\n"
+            "  make checkpoint STEP=<id>",
+            file=sys.stderr,
+        )
+        return 1
+
+    todos = [ln.strip() for ln in block.splitlines() if "TODO" in ln]
+    if todos:
+        print(
+            f"The handoff block is unfilled -- {len(todos)} field(s) still say TODO:\n"
+            + "\n".join(f"  {t[:100]}" for t in todos)
+            + "\n\nFill them in. A checkpoint left as TODO is worse than none: the next\n"
+            "session reads it as authoritative and it is guesswork.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print("Handoff block is present and filled:")
+    print(f"  {block.splitlines()[0].lstrip('# ')}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if "--verify" in argv:
+        return verify()
     if "--show" in argv:
         block = latest_open()
         print(block if block else "No OPEN or BLOCKED handoff block.")
