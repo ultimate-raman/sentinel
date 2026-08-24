@@ -13,7 +13,7 @@ SHELL := /usr/bin/bash
 
 # Every target below is phony until it produces a real file artifact.
 .PHONY: help status check-keys test lint fmt \
-        up up-cluster down deploy verify-signals \
+        progress up up-cluster down deploy verify-signals \
         baseline baseline-verify baseline-list baseline-compare \
         faults-list inject reset leak-check drain-stats \
         mcp-up mcp-test mcp-cost-report \
@@ -33,8 +33,11 @@ help: ## Print this grouped listing
 		/^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@printf '\n'
 
-status: ## Current step, cluster health, open blockers
-	@sed -n '1,12p' docs/STATUS.md
+status: ## Where the project stands, derived live from git history
+	@python scripts/progress.py --status
+
+progress: ## Regenerate PROGRESS.md from git history
+	@python scripts/progress.py
 
 check-keys: ## Key presence by tier (never prints values). FINAL=1 to require paid
 	@uv run python -m sentinel.common.check_keys $(if $(FINAL),--final,)

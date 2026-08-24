@@ -1,21 +1,26 @@
 # PROGRESS
 
-The grand plan's step ladder as checkboxes. Generated from `docs/GRANDPLAN.md`
-in step F7; tick a box only when the step's **Proof** line has actually executed
-and the commit exists -- not when the code is written.
+> **Generated — do not hand-edit.** Regenerate with `make progress`.
+>
+> Steps are ticked from **git history**, not by hand: a step counts as done when a
+> commit subject is prefixed with its ID, which `scripts/check_commit_msg.py`
+> enforces. That is why this file cannot silently fall behind the code.
+>
+> A tick means the step was committed — and the project defines a step as done only
+> when its Proof line has passed. It records what was claimed, with a SHA to check.
 
 
 ## Phase F — Foundations
 
 - [ ] **F0** — Close the environment gaps
-- [x] **F1** — Repository skeleton
-- [x] **F2** — Python project
-- [x] **F3** — The Makefile as an interface contract
-- [x] **F4** — Secrets and config
-- [x] **F5** — Cost and call ledger — before the first LLM call
-- [x] **F6** — ADR discipline
-- [x] **F7** — Tracking documents
-- [x] **F8** — Guardrails on the repo itself
+- [x] **F1** — Repository skeleton  `75fedb0`
+- [x] **F2** — Python project  `0a5768c`
+- [x] **F3** — The Makefile as an interface contract  `2038051`
+- [x] **F4** — Secrets and config  `a0027e5`
+- [x] **F5** — Cost and call ledger — before the first LLM call  `c5a75d3`
+- [x] **F6** — ADR discipline  `5d66640`
+- [x] **F7** — Tracking documents  `a09a105`
+- [x] **F8** — Guardrails on the repo itself  `07d24fb`
 
 ## Phase 0 — Provider schema spike
 
@@ -157,4 +162,4 @@ and the commit exists -- not when the code is written.
 
 ---
 
-117 steps total.
+8 of 117 steps have a commit.

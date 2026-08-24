@@ -28,9 +28,13 @@ python scripts/sync_agent_docs.py --check   # what the hook runs
 
 ```bash
 source scripts/env.sh          # toolchain PATH + JDK 21 pin — see ADR-002
-cat docs/STATUS.md             # current step, next 3, blockers
-make status
+make status                    # derived LIVE from git — cannot be stale
+cat docs/STATUS.md             # blockers, open questions, human-gated items
 ```
+
+`make status` reads git history and `GRANDPLAN.md` only. It is correct even if every
+hand-written document in this repo has gone stale, which is exactly the state you should
+assume when picking the project up cold or after a change of tool.
 
 Then **restate the current step's Proof line before writing any code.** If you cannot say
 what would prove the step done, you are not ready to start it.
@@ -42,7 +46,7 @@ what would prove the step done, you are not ready to start it.
 | `docs/SPEC.md` | What are we building, and why that way? | **Read-only.** The source document |
 | `docs/GRANDPLAN.md` | In what order, in one-sitting steps? | Rarely — only to record a deviation |
 | `docs/STATUS.md` | Where am I *right now*? | Every session end |
-| `PROGRESS.md` | Which of the 117 steps are done? | Tick on proof, never on "code written" |
+| `PROGRESS.md` | Which of the 117 steps are done? | **Generated** from git — `make progress` |
 | `docs/learning-log.md` | What did I learn, and what will I be asked? | Every session end, 3 sentences per step |
 | `docs/what-didnt-work.md` | What did I try that failed, and why? | **The day it fails.** Never reconstructed |
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
@@ -57,10 +61,10 @@ thin eval harness moves to Phase 2.5, which overrides the spec's own Q19.
 
 ## 3. Session end — non-negotiable, ~10 minutes
 
-1. `git commit`, subject line **prefixed with the step ID** (`P2.10: F01 authored, signal separation verified`)
+1. `git commit`, subject line **prefixed with the step ID** (`P2.10: F01 authored, signal separation verified`). A commit-msg hook enforces this and validates the ID against the ladder — progress is *derived* from these prefixes, so a wrong one silently ticks nothing
 2. Append 3 sentences to `docs/learning-log.md`
 3. Update `docs/STATUS.md`: current step, next 3, blockers
-4. Tick `PROGRESS.md` **only for steps whose Proof line actually executed**
+4. `make progress` — regenerates `PROGRESS.md` from git. Do not hand-edit it. Only commit a step's work once its Proof line has actually executed; the tick follows from the commit
 5. If a number landed, paste it into `docs/interview-defense.md` over its placeholder
 6. If something failed and got abandoned, write it into `what-didnt-work.md` **now**
 7. From Phase 4 onward: `make cost-report`, and check it against the $50 ceiling
@@ -105,8 +109,12 @@ felt small.
   whole subject is an agent reading attacker-influenced logs, so model the discipline.
 - Do not invent numbers. Every figure in `interview-defense.md` must trace to a committed
   run record; a placeholder is better than a plausible guess.
-- Prefer editing the generated source over the generated file: `PROGRESS.md` is generated
-  from `GRANDPLAN.md`, and `docs/interview-defense.md`'s §16 body is copied from
-  `docs/SPEC.md`.
+- **Prefer editing the generated source over the generated file.** Four files are generated
+  and will overwrite your edits: `PROGRESS.md` (from git + `GRANDPLAN.md`), `CLAUDE.md` and
+  `GEMINI.md` (from `AGENTS.md`), and `docs/interview-defense.md`'s §16 body (from
+  `docs/SPEC.md`). Pre-commit hooks fail on drift in the first three.
+- **Your work is only recoverable once it is committed with its step ID.** `make status`
+  derives everything from git; uncommitted work is invisible to the next session, whoever
+  or whatever it is.
 - Long prose files: write them directly. Piping prose through a shell heredoc has already
   failed once here (see `what-didnt-work.md`).
