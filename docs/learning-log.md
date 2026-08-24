@@ -179,3 +179,66 @@ because the agent will later read connection strings and kubeconfigs out of
 Kubernetes and write them into evidence traces. `SecretStr` covers the config
 path; the scan covers the paths nobody designed, which is where this class of
 leak actually happens.
+
+---
+
+## Out of band · Saving the source spec — 2026-08-25
+
+**Learned.** A derived document is lossy in a way that is invisible from inside it. The
+grand plan cites `faults/schema.py` because a step builds it, and never cites `app/web/`
+because no step touches it until Phase 6 — so a tree reconstructed from those citations
+looks complete and silently omits whatever the deriving author had no reason to mention.
+Six directories and seven `make` targets were missing, and nothing errored.
+
+**Surprised.** How much better the reconciliation went once it was mechanical. Parsing
+§17 out of the spec and diffing the target set against the Makefile took two minutes and
+was exact; reading two lists side by side would have been slow and would have missed
+something. The same trick now generates `PROGRESS.md` from the ladder and extracts §16
+into `interview-defense.md`.
+
+**Would be asked.** "How do you keep derived documents honest?" — generate them, don't
+transcribe them, and make the generator the thing under review. Every hand-copied list in
+a project is a future divergence with no error message attached.
+
+---
+
+## Out of band · ADR-006, the two-tier provider decision — 2026-08-25
+
+**Learned.** Free LLM tiers are now rate-limited rather than metered, and that changes
+which resource a project has to design around. Sizing the suite showed ~430 ranker and
+~216 judge calls against a 250–1,000 RPD quota — one to two days of wall-clock, not a
+wall. The constraint moved from money to time, and §8.9's resumability requirement,
+written for an entirely different reason, already absorbs it.
+
+**Surprised.** The question "will paying for API keys get me hired over someone who
+didn't?" was a better engineering question than a budget one. Working through it exposed
+a real contradiction in the spec — §0.4 says no paid accounts are required, §2.2 budgets
+$30 — that had gone unnoticed while both statements sat two pages apart.
+
+**Would be asked.** "Your numbers are on free models — doesn't that weaken them?" The
+absolute top-1 does drop, and that is stated rather than hidden. But the artifacts that
+make this project unusual are *differences measured within one configuration* — anchoring
+rate, transfer lift, calibration curve, every ablation delta — and those are
+model-independent. The paid pair is spent once, on the frozen final suite, purely to
+remove the objection from the headline figure.
+
+---
+
+## Out of band · One source of truth for agent instructions — 2026-08-25
+
+**Learned.** `AGENTS.md` is a Linux Foundation-stewarded standard now, read natively by
+most agents; Claude Code prefers `CLAUDE.md` and Gemini CLI reads only `GEMINI.md`. The
+naive fix — copy the guidance into each — fails in a specific way: whichever file the
+*current* tool does not read is the one that goes stale, so the damage is invisible until
+a different agent picks the project up.
+
+**Surprised.** The drift being worried about had already happened, in this repo, within a
+single session and with a single agent: `AGENTS.md` mandates a learning-log entry per
+session, and two sessions had gone by without one. Discipline degraded faster than the
+document describing the discipline could notice.
+
+**Would be asked.** "How do you stop documentation drifting?" — remove the opportunity.
+Per-tool files are generated pointers with no content, a pre-commit hook fails if one
+drifts, and the check was verified by deliberately corrupting `CLAUDE.md` and watching it
+fire. That is the third time in this project that the answer to "remember to X" has been
+to make X mechanical, after the price-table `UNKNOWN` path and the `run_tier` stamp.

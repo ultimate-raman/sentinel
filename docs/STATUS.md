@@ -7,9 +7,15 @@
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
 
 ## Next 3 steps
-1. **F0 (finish, human-gated)** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
-2. **P0.1** — define the `RootCauseClass` closed taxonomy (SPEC §6.4, §6.6). Before the first LLM call, because five consumers reference it
-3. **P0.2–P0.8** — the provider schema spike (SPEC §2.4). Gates the routing design; ends with ADR-001 written from real conformance data
+
+> **If you are an agent picking this up cold: start at step 2.** Step 1 is a human
+> action that runs in parallel and blocks nothing until P0.3. Do not wait on it.
+
+1. **F0 (finish) — HUMAN, parallel, not blocking** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
+2. **P0.1 — AGENT, ready now, needs no keys** — `agent/models.py` with the `RootCauseClass` closed enum (13 classes: pool_exhaustion, memory_pressure, cpu_saturation, cpu_throttling, kafka_lag, partition_skew, config_error, deploy_regression, dependency_latency, data_correctness, network_failure, resource_misconfiguration, no_fault_detected) plus a `MechanismClass` registry keyed by family. Proof: a test asserts every planned catalog fault's class exists in the enum. See GRANDPLAN P0.1, SPEC §6.4/§6.6
+3. **P0.2 — AGENT, ready now, needs no keys** — the four Pydantic schemas (`TriageResult`, `Evidence`, `Hypothesis`, `Remediation`) per SPEC §6.4, with constraints: 400-char observation cap, confidence 0–1, ≥1 supporting evidence. Proof: `model_json_schema()` prints for each; a deliberately invalid instance raises `ValidationError`
+
+**P0.3 is the first step that needs a key** (the provider abstraction, `sentinel/common/llm.py`).
 
 ## Done
 - Environment audited (2026-08-24)

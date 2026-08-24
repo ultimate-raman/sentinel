@@ -5,7 +5,22 @@ change hands — between people, tools, agents, or models — without losing sta
 here depends on remembering a previous conversation. If you follow it, you can pick up mid-
 phase cold.
 
-This is the tool-agnostic entry point. `CLAUDE.md` just points here.
+This is the tool-agnostic entry point, and the **single source of truth** for agent
+instructions.
+
+`AGENTS.md` is read natively by most agents (Codex CLI, Copilot, Cursor, Windsurf, Amp,
+Devin, Aider, Zed, Jules, VS Code, JetBrains Junie, and Claude Code). Two tools want their
+own filename: Claude Code prefers `CLAUDE.md`, and Gemini CLI reads *only* `GEMINI.md`.
+
+**Both of those are generated pointers with no content of their own**, produced by
+`scripts/sync_agent_docs.py` and verified by a pre-commit hook. Guidance never goes in a
+per-tool file — whichever file the current tool does not read is the one that goes stale
+silently, and the next agent then works from outdated instructions. Put it here.
+
+```bash
+python scripts/sync_agent_docs.py           # regenerate the pointers
+python scripts/sync_agent_docs.py --check   # what the hook runs
+```
 
 ---
 
@@ -33,6 +48,7 @@ what would prove the step done, you are not ready to start it.
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
 | `docs/decisions/ADR-*.md` | Why is this choice the way it is? | At every irreversible choice |
 | `costs.jsonl` | What has this cost? | Automatically, by `sentinel/common/ledger.py` |
+| `AGENTS.md` | How do I work in this repo? | Here. `CLAUDE.md` / `GEMINI.md` are generated |
 
 **`SPEC.md` is authoritative and is not edited to match reality.** Where the build departs
 from it, the departure is recorded in `GRANDPLAN.md` §2 and, if it changes an interview
