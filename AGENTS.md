@@ -57,6 +57,7 @@ if two agents will write simultaneously, which you almost never do.
 | `docs/learning-log.md` | What did I learn, and what will I be asked? | Every session end, 3 sentences per step |
 | `docs/what-didnt-work.md` | What did I try that failed, and why? | **The day it fails.** Never reconstructed |
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
+| `docs/interview-prep.md` | What did building it teach me? | When a non-obvious lesson lands. **Keep entries short** |
 | `docs/decisions/ADR-*.md` | Why is this choice the way it is? | At every irreversible choice |
 | `costs.jsonl` | What has this cost? | Automatically, by `sentinel/common/ledger.py` |
 | `AGENTS.md` | How do I work in this repo? | **Here — the only authored one.** `CLAUDE.md` is generated |
@@ -79,7 +80,8 @@ these documents are output, not overhead.
    you would be asked about it.
 3. **`docs/STATUS.md`** — blockers and open questions. The one thing no tool can derive.
 4. **`docs/what-didnt-work.md`** — *the day something is abandoned*, never reconstructed.
-5. If a number landed, put it in `docs/interview-defense.md` over its placeholder.
+5. If a number landed, put it in `docs/interview-defense.md` over its placeholder. If a
+   *lesson* landed, add a short entry to `docs/interview-prep.md`.
 6. From Phase 4 onward: `make cost-report` against the $50 ceiling.
 
 A session that ends without 1–3 has lost state. Do not skip them because the work felt small.
