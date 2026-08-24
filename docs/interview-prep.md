@@ -1,58 +1,40 @@
 # Interview prep notes
 
-Learnings from *building* the project, written up as answers. Distinct from
-[`interview-defense.md`](interview-defense.md), which is the spec's §16 and covers the
-Sentinel system itself.
+**Spoken answers, not documentation.** Lead with the sentence that matters. Artifact lists,
+script names and hook counts stay in your head for "prove it" — leading with them answers a
+question nobody asked.
 
-**House style: short.** Question, answer in a few sentences, the artifact that proves it,
-the honest limitation. If an entry needs more than a screen, it belongs in `docs/` and this
-gets a pointer.
+House rule: if it doesn't fit in ~30 seconds of speech, it isn't an answer yet.
 
----
-
-## 1. Keeping multiple AI coding agents in sync
-
-**Q. You built this across two AI coding harnesses. What stops them contradicting each other?**
-
-The repo is the memory; chat is disposable. Any session may be a different tool with zero
-prior context, and ending mid-step is normal, not exceptional. So every convention that
-mattered got replaced with a check:
-
-| Convention that failed | Mechanism that replaced it |
-|---|---|
-| Keep per-tool instruction files in sync by hand | One authored `AGENTS.md`; `CLAUDE.md` generated; pre-commit fails on drift |
-| Tick a progress list at session end | Progress derived from git; a commit-msg hook enforces step IDs and validates them against the plan |
-| Remember to write a handoff before quitting | `make checkpoint` fails while any field still says TODO |
-| Re-read the docs to find where you were | `make status` prints the current step and the open handoff, derived live |
-
-The interface is three commands: `status`, `checkpoint`, `verify`.
-
-**Proof:** `AGENTS.md`; `scripts/{sync_agent_docs,check_commit_msg,progress,checkpoint}.py`;
-12 pre-commit hooks. The drift check was validated by corrupting `CLAUDE.md` and watching it
-fail; the staleness check caught a handoff block 3 commits behind HEAD on its first run.
-
-**Concede:** derived is not infallible. Uncommitted work is invisible, `--no-verify` bypasses
-the commit-msg hook, and rewritten history changes what is derivable. `make status` warns on
-the first. Blockers and the learning log stay human judgement — not derivable, so not
-enforceable.
-
-**The line worth remembering:** *"remember to X" is a bug report.* Four times this project
-answered it by making X mechanical — the price-table `UNKNOWN` path, the `run_tier` stamp,
-the generated wrapper, the checkpoint gate.
+Project-substance questions (accuracy, calibration, leakage) live in
+[`interview-defense.md`](interview-defense.md). This file is what *building* it taught.
 
 ---
 
-## 2. Trusting AI tools about AI tools
+## Two agents, one out of quota
 
-**Q. The tooling changes monthly. How do you avoid building on something false?**
+**Q. You built this across two AI coding tools. How do they not fight?**
 
-I committed "Claude Code reads `AGENTS.md` natively" as fact. It came from a blog summary.
-Primary docs say the opposite — *"Claude Code reads `CLAUDE.md`, not `AGENTS.md`"* — and
-prescribe the import bridge I had, by luck, already built. Cost: a wrong claim living in the
-repo's own contract file.
+> We don't sync the agents. We sync the repo. Chat dies; the next CLI starts cold.
+>
+> One rules file — `AGENTS.md`. Claude Code only gets a generated one-line import in
+> `CLAUDE.md`, and a git hook fails the commit if that wrapper drifts. The current step
+> comes from git, not a checklist. The mid-step cursor is a handoff file, gated by
+> `make checkpoint`.
+>
+> Limit hits: fill the handoff, commit, open the other tool on the same branch. Three
+> commands — `status`, `checkpoint`, `verify`.
 
-Rule since: for anything version-dependent, cite primary docs or mark it unverified. Free-tier
-quotas and model prices get the same treatment — recorded with a date, re-checked at the step
-that depends on them, never trusted from memory.
+**If they poke at the limits.** Uncommitted work and `--no-verify` can still lie. That's why
+`status` warns, and why the last prompt before a limit is `checkpoint`, not more code.
 
-**Concede:** this slows things down, and I only adopted it after being wrong once.
+**If they ask about skills or MCP.** One implementation, two nameplates. Shared enforcement
+lives in git hooks and make, not in each vendor's hook API.
+
+**If they say prove it.** `AGENTS.md`; the generator, commit-msg, progress and checkpoint
+scripts; a drift hook validated by corrupting `CLAUDE.md`; a staleness check that caught a
+handoff block 3 commits behind HEAD on its first run. Hold this back.
+
+**Only if they ask how you validate tooling claims.** Don't trust secondary posts on what
+each CLI loads — I shipped "Claude Code reads `AGENTS.md`" from a blog summary; the primary
+docs say the opposite.
