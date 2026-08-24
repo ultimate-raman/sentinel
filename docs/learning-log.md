@@ -139,3 +139,43 @@ Phase 3 gets tempting.
 half the fault catalog depends on signals Compose does not have: `exitCode 137`
 in `lastState.terminated`, CFS quota throttling, eviction events, rollout
 revision history. Those are what make the diagnosis non-trivial.
+
+---
+
+## F7 · Tracking documents — 2026-08-24
+
+**Learned.** The tracking documents are a context-reset survival mechanism, and
+the one that does the most work is `what-didnt-work.md` — abandoned approaches
+are the highest-value, fastest-evaporating information in a long build, and
+nobody reconstructs them accurately a week later.
+
+**Surprised.** Generating `PROGRESS.md` from `GRANDPLAN.md` rather than
+transcribing it turned a chore into a guarantee: the checkbox list cannot drift
+from the ladder, and it produced the real step count (117, not the "~130" the
+plan estimated).
+
+**Would be asked.** "How do you keep a seven-week solo project coherent?" — a
+STATUS file read at every session start that names the current step, the next
+three, and every blocker, plus a rule that a step is done only when its Proof
+line has actually executed and the commit exists. Not when the code is written.
+
+---
+
+## F8 · Guardrails on the repo itself — 2026-08-24
+
+**Learned.** pre-commit builds an isolated environment per hook repo, pinned by
+`rev`, so hook versions are reproducible independently of the project's own
+dependencies. detect-secrets works against a committed baseline, which is what
+lets a repo adopt scanning without first cleaning up historical noise.
+
+**Surprised.** Not the hooks — my own test of them. The first version of the
+proof piped `git commit` into `tail`, so the `if` read `tail`'s exit status and
+cheerfully reported "the commit was ACCEPTED" while the scanner had in fact
+blocked it and HEAD had not moved. A test that checks the wrong process's exit
+code is worse than no test, and this one would have lied in *both* directions.
+
+**Would be asked.** "Why secret-scan a local project with no public remote?" —
+because the agent will later read connection strings and kubeconfigs out of
+Kubernetes and write them into evidence traces. `SecretStr` covers the config
+path; the scan covers the paths nobody designed, which is where this class of
+leak actually happens.

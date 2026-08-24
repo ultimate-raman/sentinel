@@ -14,8 +14,8 @@ and the commit exists -- not when the code is written.
 - [x] **F4** — Secrets and config
 - [x] **F5** — Cost and call ledger — before the first LLM call
 - [x] **F6** — ADR discipline
-- [ ] **F7** — Tracking documents
-- [ ] **F8** — Guardrails on the repo itself
+- [x] **F7** — Tracking documents
+- [x] **F8** — Guardrails on the repo itself
 
 ## Phase 0 — Provider schema spike
 

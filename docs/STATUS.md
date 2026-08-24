@@ -1,14 +1,18 @@
 # STATUS
 
 **Phase:** F (Foundations) — in progress
-**Current step:** F8 — guardrails on the repo itself
+**Current step:** F0 (finish) — the two human-gated items are all that is left in Phase F
 **Plan:** `docs/GRANDPLAN.md` (the step ladder). Checkboxes: `PROGRESS.md`.
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
 
 ## Next 3 steps
-1. **F8** — pre-commit: ruff format, ruff check, secret scanning. Proof: a commit containing a fake AWS key is rejected. Then tag `v0.0-foundations`
-2. **F0 (finish)** — complete Docker Desktop first run, set its memory to 16 GB, add the three API keys to `.env`. Both halves need a human
+1. **F0 (finish, human-gated)** — complete Docker Desktop first run (accept the subscription agreement, allow the elevation prompt), then set Resources → Memory to ~16 GB. Verify: `docker run hello-world`
+2. **F0 (finish, human-gated)** — `cp .env.example .env` and add the three API keys. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
 3. **P0.1** — define the `RootCauseClass` closed taxonomy, before the first LLM call
+
+> **The tag is deliberately held.** F8 is done and its proof passed, but the plan
+> closes a phase only when *every* step in it is done — and F0 is not. Tagging
+> `v0.0-foundations` over a partial DoD is exactly the shortcut §12 warns about.
 
 ## Done
 - Environment audited (2026-08-24)
@@ -21,6 +25,7 @@
 - **F5** — `sentinel/common/ledger.py`, price table, `make cost-report`
 - **F6** — ADR template, ADR-000 (goals/constraints/non-goals), ADR-002 (dev environment)
 - **F7** — this file, `learning-log.md`, `what-didnt-work.md`, `interview-defense.md`, `PROGRESS.md`
+- **F8** — pre-commit (ruff format, ruff check, detect-secrets, large-file and private-key checks). Proof passed: a commit carrying a well-known example AWS access-key id was rejected and HEAD did not move. (The literal key is deliberately not written here — the scanner blocks this file if it is, which is itself a nice confirmation)
 
 ## Open questions
 - **k6 vs Locust** for load generation — decide at P1.11. k6 is installed, so the default is k6 unless Locust wins on a specific need
