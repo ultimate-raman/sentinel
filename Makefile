@@ -153,4 +153,4 @@ memory-viz: ## Visualise memory influence on investigations
 ##@ Cost
 
 cost-report: ## Render costs.jsonl as a per-node, per-provider table
-	$(call TODO,F5)
+	@uv run python -m sentinel.common.cost_report

@@ -1,0 +1,73 @@
+"""Provider price table.
+
+Prices are USD per **million** tokens, quoted from each provider's public
+pricing page on the date in `SOURCE`. They are recorded here rather than
+fetched at runtime for one reason: a run record must stay reproducible. A cost
+figure computed from a price that has since changed is not a cost figure, it is
+a guess -- so the price table is versioned with the code, and `Price.source`
+travels into every ledger line.
+
+An unknown model is NEVER silently priced at zero. `lookup()` returns None and
+the ledger writes `usd: null, price_source: "UNKNOWN"`, which `make cost-report`
+counts and prints loudly. A $50 ceiling enforced against a table with a silent
+hole in it is not a ceiling.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+SOURCE_DATE = "2026-08-24"
+
+
+@dataclass(frozen=True, slots=True)
+class Price:
+    """USD per million tokens."""
+
+    input_per_mtok: float
+    output_per_mtok: float
+    source: str
+
+    def usd_for(self, prompt_tokens: int, completion_tokens: int) -> float:
+        return (
+            prompt_tokens * self.input_per_mtok + completion_tokens * self.output_per_mtok
+        ) / 1_000_000
+
+
+_ANTHROPIC = f"anthropic pricing, cached {SOURCE_DATE}"
+_OPENAI = f"developers.openai.com/api/docs/pricing, fetched {SOURCE_DATE}"
+_GROQ = f"groq.com published rates, fetched {SOURCE_DATE}"
+
+# Keyed "provider:model". Only models Sentinel might actually call are listed;
+# add a row before using a model, not after.
+PRICES: dict[str, Price] = {
+    # --- Anthropic --------------------------------------------------------
+    "anthropic:claude-opus-5": Price(5.00, 25.00, _ANTHROPIC),
+    "anthropic:claude-sonnet-5": Price(3.00, 15.00, _ANTHROPIC),
+    "anthropic:claude-haiku-4-5": Price(1.00, 5.00, _ANTHROPIC),
+    # --- OpenAI -----------------------------------------------------------
+    "openai:gpt-5.6-sol": Price(4.00, 20.00, _OPENAI),
+    "openai:gpt-5.6-terra": Price(2.00, 12.00, _OPENAI),
+    "openai:gpt-5.6-luna": Price(0.20, 1.20, _OPENAI),
+    "openai:gpt-5.4": Price(2.50, 15.00, _OPENAI),
+    "openai:gpt-5.4-mini": Price(0.75, 4.50, _OPENAI),
+    "openai:gpt-5.4-nano": Price(0.20, 1.25, _OPENAI),
+    "openai:gpt-5": Price(1.25, 10.00, _OPENAI),
+    "openai:gpt-5-mini": Price(0.25, 2.00, _OPENAI),
+    "openai:gpt-5-nano": Price(0.05, 0.40, _OPENAI),
+    # --- Groq (the cheap high-volume path: corpus generation, distractors) -
+    "groq:llama-3.1-8b-instant": Price(0.05, 0.08, _GROQ),
+    "groq:llama-3.3-70b-versatile": Price(0.59, 0.79, _GROQ),
+    "groq:llama-4-scout": Price(0.11, 0.34, _GROQ),
+    "groq:llama-4-maverick": Price(0.50, 0.77, _GROQ),
+    # --- Local: free, but still ledgered so latency and token counts exist -
+    "ollama:*": Price(0.0, 0.0, "local inference, no marginal cost"),
+}
+
+
+def lookup(provider: str, model: str) -> Price | None:
+    """Price for a provider/model, or None if the table does not cover it."""
+    exact = PRICES.get(f"{provider}:{model}")
+    if exact is not None:
+        return exact
+    return PRICES.get(f"{provider}:*")
