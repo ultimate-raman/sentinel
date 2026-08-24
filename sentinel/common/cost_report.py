@@ -71,8 +71,10 @@ def main(path: Path | None = None) -> int:
 
     ceiling = get_settings().budget_usd_ceiling
     pct = (total_usd / ceiling * 100) if ceiling else 0.0
-    print(f"\n  {len(rows)} calls   total {_fmt_usd(total_usd)}   "
-          f"ceiling {_fmt_usd(ceiling)}   {pct:.1f}% used")
+    print(
+        f"\n  {len(rows)} calls   total {_fmt_usd(total_usd)}   "
+        f"ceiling {_fmt_usd(ceiling)}   {pct:.1f}% used"
+    )
     if failed or retries:
         print(f"  {failed} call(s) failed, {retries} retry/retries -- billed all the same")
     if unpriced:

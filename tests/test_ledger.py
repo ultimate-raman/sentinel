@@ -10,9 +10,19 @@ import pytest
 from sentinel.common.ledger import CallRecord, read, record
 
 REQUIRED_FIELDS = {
-    "ts", "provider", "model", "node", "trace_id", "prompt_tokens",
-    "completion_tokens", "usd", "price_source", "latency_ms", "parse_ok",
-    "retries", "error",
+    "ts",
+    "provider",
+    "model",
+    "node",
+    "trace_id",
+    "prompt_tokens",
+    "completion_tokens",
+    "usd",
+    "price_source",
+    "latency_ms",
+    "parse_ok",
+    "retries",
+    "error",
 }
 
 

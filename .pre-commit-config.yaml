@@ -1,0 +1,38 @@
+# Guardrails on the repo itself.
+#
+# The secret scan is the one that matters. Sentinel's agent will later handle
+# connection strings, kubeconfigs and provider credentials as *evidence* -- it
+# reads them out of Kubernetes and writes them into traces. SecretStr (F4)
+# protects the config path; this protects everything else, including a key
+# pasted into a test fixture or a manifest.
+default_install_hook_types: [pre-commit]
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.4
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        # Helm templates are Go templates, not YAML, until rendered.
+        exclude: ^platform/charts/.*/templates/
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: check-added-large-files
+        # Baselines and run records are gitignored; anything over 1 MB reaching
+        # a commit is a mistake worth stopping.
+        args: [--maxkb=1024]
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: ^(uv\.lock|\.env\.example)$
