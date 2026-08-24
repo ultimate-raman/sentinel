@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
-.python-version
+# .python-version is COMMITTED — it is the pin, not local state
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
