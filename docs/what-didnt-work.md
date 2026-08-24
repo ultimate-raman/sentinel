@@ -71,3 +71,32 @@ partial progress is not even visible.
 
 **Resolution.** Long prose files get written directly, not piped through a shell.
 Heredocs stay for code and config, where the content is already shell-safe.
+
+---
+
+## Building the repo skeleton from the plan's *references* to the spec instead of the spec
+
+**Symptom.** F1 and F3 were built while `docs/SPEC.md` was not in the repository, by
+harvesting every path and `make` target that `GRANDPLAN.md` happened to mention. When the
+spec was finally added, the tree and the Makefile both diverged from §3 and §17: six MCP
+directories were named `mcp/k8s` rather than `mcp/k8s_server`, `faults/catalog` had been
+created as `faults/manifests`, `knowledge/` had a single `corpus/` instead of `runbooks/`
+and `postmortems/`, and `app/`, `finetune/`, `eval/ablations/` and `baselines/results/` were
+missing entirely. Seven `make` targets in §17 — `mcp-up`, `generate-corpus`, `ingest`,
+`memory-clear`, `features-extract`, `api`, `web` — had no stub.
+
+**Diagnosis.** A derived document only cites what it needs for its own argument. GRANDPLAN
+names `faults/schema.py` because a step builds it, and never names `app/web/` because no
+step in the ladder touches it until Phase 6. Reconstructing a layout from citations
+therefore produces something that looks complete and is silently missing whatever the
+deriving author had no reason to mention. Nothing errored; the tree simply drifted.
+
+**Resolution.** `docs/SPEC.md` committed as the read-only source document, and the drift
+reconciled in both directions — directories renamed to §3, missing ones created, and the
+§17 target list diffed against the Makefile *programmatically* rather than by eye. The
+check is worth keeping as a habit: parse the spec, parse the Makefile, print the set
+difference. Reading two lists side by side is exactly the task humans are worst at.
+
+**The general lesson**, and it applies well beyond a directory tree: when a plan derives
+from a source, put the source in the repo before building from the plan. Otherwise the
+first artifact is built against a lossy summary, and the loss is invisible.

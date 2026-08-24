@@ -62,7 +62,7 @@ addopts = "-q --strict-markers"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-exclude = ["platform/services", "knowledge/corpus"]
+exclude = ["platform/services", "knowledge/runbooks", "knowledge/postmortems"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]

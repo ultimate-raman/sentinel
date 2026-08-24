@@ -16,11 +16,11 @@ SHELL := /usr/bin/bash
         up up-cluster down deploy verify-signals \
         baseline baseline-verify baseline-list baseline-compare \
         faults-list inject reset leak-check drain-stats \
-        mcp-test mcp-cost-report \
+        mcp-up mcp-test mcp-cost-report \
         spike-schemas investigate investigate-replay \
         eval eval-report audit-leakage judge-agreement \
         significance-report calibration-report abstention retrieval-eval \
-        train-xgboost memory-seed memory-viz cost-report
+        generate-corpus ingest features-extract         train-xgboost memory-seed memory-clear memory-viz cost-report         api web
 
 TODO = @printf '  \033[33mNOT IMPLEMENTED\033[0m  %s -- lands in %s\n' '$@' '$(1)'
 
@@ -96,6 +96,9 @@ drain-stats: ## Teardown/drain timing statistics
 
 ##@ MCP servers (Phase 3)
 
+mcp-up: ## Start all six MCP servers
+	$(call TODO,P3.9)
+
 mcp-test: ## Exercise one server from a CLI, no agent: make mcp-test SERVER=k8s
 	$(call TODO,P3.1)
 
@@ -112,6 +115,14 @@ investigate: ## Run one investigation against a live alert
 
 investigate-replay: ## Re-run an investigation from a recorded run record
 	$(call TODO,P4.12)
+
+##@ Knowledge (Phase 5)
+
+generate-corpus: ## Generate the ~50-doc corpus via Groq batch mode
+	$(call TODO,P5.1)
+
+ingest: ## Chunk, embed and ingest the corpus into Qdrant
+	$(call TODO,P5.4)
 
 ##@ Evaluation (Phases 2.5, 5)
 
@@ -141,14 +152,28 @@ retrieval-eval: ## Retrieval precision/recall against the golden sets
 
 ##@ ML and memory (Phases 5.5a, 5.5b)
 
+features-extract: ## Extract the standardized-window feature table from run records
+	$(call TODO,P5.5a)
+
 train-xgboost: ## Train the XGBoost baseline
 	$(call TODO,P5.5a)
 
 memory-seed: ## Seed long-term incident memory
 	$(call TODO,P5.5b)
 
+memory-clear: ## Empty the incident memory collection (the cold condition)
+	$(call TODO,P5.5b)
+
 memory-viz: ## Visualise memory influence on investigations
 	$(call TODO,P5.5b)
+
+##@ Application (Phase 6)
+
+api: ## FastAPI investigation API with SSE progress streaming
+	$(call TODO,P6.4)
+
+web: ## React investigation dashboard
+	$(call TODO,P6.6)
 
 ##@ Cost
 

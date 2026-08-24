@@ -33,8 +33,9 @@ eval/results/*/
 !eval/results/.gitkeep
 baselines/versions/*/
 !baselines/versions/.gitkeep
-knowledge/corpus/*.md
-!knowledge/corpus/.gitkeep
+knowledge/runbooks/*.md
+knowledge/postmortems/*.md
+!knowledge/**/.gitkeep
 *.parquet
 *.duckdb
 *.sqlite
