@@ -1,0 +1,141 @@
+# Learning log
+
+Three sentences per step: what I learned, what surprised me, what I would be
+asked about it. Appended at session end, never reconstructed later.
+
+---
+
+## F0 · Close the environment gaps — 2026-08-24
+
+**Learned.** kind is a Kubernetes *distribution packaged as a container image* —
+the control plane and kubelet run inside a Docker container, which is why it
+produces genuine OOMKills and CFS throttling that Docker Compose cannot; Helm is
+two things wearing one name, a templating engine and a release manager holding
+versioned state in-cluster; uv is a resolver plus venv manager that collapses
+pip, venv, and poetry into one binary with a real lockfile.
+
+**Surprised.** winget reported JDK 21, kind, Helm, and uv as "already installed"
+while `command -v` found none of them — winget writes into the persisted user
+PATH, but a shell started before the install keeps its inherited copy. The second
+surprise was subtler: putting those directories on a POSIX `PATH` verbatim did
+nothing, because a raw Windows path entry splits on its own drive-letter colon.
+`cygpath -u` is not optional on this platform.
+
+**Would be asked.** "Why not WSL2?" — and the honest answer is not that WSL2 is
+worse. It is that this build is agent-assisted, so the operation performed most
+often is a file edit, and routing every one of those through the WSL network
+bridge costs more than the tooling fidelity gains. ADR-002 records it.
+
+---
+
+## F1 · Repository skeleton — 2026-08-24
+
+**Learned.** The layout separates platform / faults / mcp / agent / eval because
+each has to be testable without the others existing — which is precisely what
+makes the phases orderable. If the eval harness could not run against a null
+agent, Phase 2.5 would be impossible and the harness would slide back to Phase 5.
+
+**Surprised.** A top-level `platform/` directory shadows a stdlib module name.
+It turns out to be safe: `platform/` has no `__init__.py`, so it is only a
+namespace-package portion, and regular modules always beat namespace portions in
+the import system's resolution order.
+
+**Would be asked.** "Why is `eval/results/` gitignored?" — because run records
+are reproducible output, not source. Summaries get promoted into `docs/results/`
+by hand; committing the raw trees would put megabytes of JSON in every clone and
+tempt someone to edit a result after the fact.
+
+---
+
+## F2 · Python project — 2026-08-24
+
+**Learned.** PEP 735 dependency groups are not extras: extras are published
+metadata for consumers of a distribution, groups are development-time sets that
+never ship. That matters here because Sentinel is not a distribution at all —
+`package = false` — so extras would have been the wrong tool outright.
+
+**Surprised.** How fast the resolve is, and that uv will fetch and manage the
+3.12 interpreter itself rather than requiring a pre-existing one.
+
+**Would be asked.** "Why does the split matter?" — the eval path must never need
+torch. A harness run should not drag a CUDA wheel behind it, and the ML group is
+Phase 5.5a and 6 only. The group boundary is the mechanism that keeps that true
+instead of merely intended.
+
+---
+
+## F3 · The Makefile as an interface contract — 2026-08-24
+
+**Learned.** Declaring the whole command surface before implementing any of it
+forces the mental model into the open: writing `make baseline-verify` as a stub
+in week one means the versioned-baseline design question gets asked in week one,
+not in week four when a z-score silently lies.
+
+**Surprised.** ezwinports `make` on Windows resolves `/usr/bin/sh` correctly when
+invoked from Git Bash — I expected to have to fight it into using bash, and
+tested for that before writing forty targets. It was a two-minute probe that
+saved rewriting them.
+
+**Would be asked.** "Isn't a Makefile full of NOT IMPLEMENTED just noise?" — no,
+it is a contract and a to-do list that cannot drift, because each stub names the
+step that fills it in. Adding targets ad hoc as phases land is how projects end
+up with three overlapping scripts that do almost the same thing.
+
+---
+
+## F4 · Secrets and config — 2026-08-24
+
+**Learned.** pydantic-settings resolves from init kwargs, then environment, then
+`.env`, then defaults; `SecretStr` renders as `**********` in `repr`, `str`, and
+`model_dump`, and reading the real value requires an explicit
+`.get_secret_value()` — which makes every legitimate read greppable.
+
+**Surprised.** How many distinct escape routes a key has. The test file ended up
+covering four — f-string, `model_dump`, `model_dump_json`, `json.dumps` — and
+each one is a real line somebody writes without thinking.
+
+**Would be asked.** "Why does this matter more here than in a normal service?"
+— because Sentinel writes JSON traces of everything the agent does and ships
+them to a *judge model*. A key that leaks into a trace leaks into an eval
+artifact, and from there into a commit. The blast radius is larger than a log
+file.
+
+---
+
+## F5 · Cost and call ledger — 2026-08-24
+
+**Learned.** Provider pricing is quoted per million tokens and split
+input/output, with output typically 4–6× input — which means a verbose agent is
+punished far harder than a well-fed one, and that shapes prompt design more than
+context size does.
+
+**Surprised.** The routing signal showed up immediately in a set of *fake* calls:
+the log-investigation node on `gpt-5-mini` was 1.1% of total spend while three
+Opus nodes were 67%. That is the entire routing ablation visible before a single
+real call, which is the argument for building the ledger first.
+
+**Would be asked.** "Why per-node rather than per-run?" — because a per-run total
+cannot answer whether routing helped. Retrofitting node attribution after the
+graph exists means re-running every experiment, so `node` has no default value in
+the API. The related question is the unknown-model path: an unpriced call records
+`usd: null`, never `0`, because a ceiling enforced against a table with a silent
+hole is not a ceiling.
+
+---
+
+## F6 · ADR discipline — 2026-08-24
+
+**Learned.** The load-bearing section of an ADR is "alternatives rejected", and it
+is load-bearing precisely because it is the one an interviewer probes: "we did
+not consider it" is a worse answer than "we considered it and it lost for this
+reason."
+
+**Surprised.** Writing ADR-000's non-goals was harder than its goals, and more
+useful. Declaring remediation out of scope removes the most impressive-looking
+demo, and having to justify that in writing is what makes the decision hold when
+Phase 3 gets tempting.
+
+**Would be asked.** "Why is Kubernetes worth the cost over Compose?" — because
+half the fault catalog depends on signals Compose does not have: `exitCode 137`
+in `lastState.terminated`, CFS quota throttling, eviction events, rollout
+revision history. Those are what make the diagnosis non-trivial.
