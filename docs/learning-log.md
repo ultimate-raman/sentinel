@@ -429,3 +429,39 @@ change is doing its job — it marked the precise spot where an assumption had b
 it exposed a new hazard worth its own tripwire: the same model id now has two prices depending
 on billing state, which no key can reveal, so mislabelling a paid call as free would silently
 report a real bill as $0.
+
+## P0.3 (cont.) · Gemini's two schema fields — 2026-08-26
+
+**The Gemini API takes an output schema in one of two mutually exclusive fields, and they
+accept different dialects.**
+
+| | `response_schema` | `response_json_schema` |
+|---|---|---|
+| Dialect | restricted OpenAPI 3.0 subset | JSON Schema |
+| Accepts `model_json_schema()` output | not reliably | yes |
+| `prefixItems`, `$ref`, `$defs`, `additionalProperties` | no | yes |
+
+Both require `response_mime_type="application/json"` set alongside. Setting a schema field
+without the mime type is a **silent no-op** — the call succeeds and returns unconstrained prose.
+
+Sentinel uses `response_json_schema`. Pydantic emits JSON Schema, so this is the field that
+takes it unmodified: `Evidence.timestamp_window` (`prefixItems`), `Hypothesis` (`$ref`/`$defs`
+from `RootCauseClass`) and all four schemas' `additionalProperties: false` are supported by
+name. **None of P0.2's schemas need changing for Gemini.**
+
+**`maxLength` is not supported on either field.** P0.2's 400-character observation cap is
+therefore not enforced at sampling time — it is real only because Pydantic re-checks it on
+return, so an over-long observation arrives as **failure mode 3** (valid JSON, failed
+validation) and costs a retry. P0.4 should attribute part of its retry rate to that one field
+rather than to model quality. This is the general case, not a Gemini defect: constrained
+decoding governs shape, not every constraint attached to a field.
+
+**A schema rejection means a schema and an endpoint disagree; it does not say which is wrong.**
+Check the field and dialect before concluding the schema needs flattening.
+
+**Amendment to the seam rule stated earlier in this step.** An adapter returns raw text plus
+token counts *and* raises `SchemaRejectedError` on an outright refusal. Detecting a refusal
+means reading a 400 in that vendor's error format, which differs per vendor. The rule this
+gives: **the adapter owns every question whose answer is vendor-specific, and nothing whose
+answer is not.** "Did this endpoint refuse my schema?" qualifies; "should I retry?" and "what
+did that cost?" do not.

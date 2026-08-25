@@ -136,8 +136,11 @@ they will drift:
                      +-- fail -> retry ONCE above the adapter; ledger both attempts
 ```
 
-The adapter is postage, flags and counters. It does not parse, does not retry, and never touches
-the class.
+The adapter is postage, flags and counters — plus one judgement call: it decides whether the
+envelope came back **refused unopened**, and raises `SchemaRejectedError` if so. That single
+exception is vendor-specific by nature (a 400 in Google's error shape reads nothing like Groq's),
+which is exactly why it belongs to the adapter and not above it. Everything else holds: it does
+not parse, does not retry, and never touches the class.
 
 ### What actually goes on the request
 

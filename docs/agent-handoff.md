@@ -18,6 +18,37 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-26 00:52 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Claude Code — stopped at a unit boundary. **Supersedes the 23:20 block below, whose "Next step" names the wrong Gemini SDK field.** Read this one.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && uv run pytest tests/test_llm.py` (file does not exist yet — create it). `make check-keys` exits 0; do not re-block on credentials.
+- **In scope:** `sentinel/common/llm.py` and `tests/test_llm.py`. `google-genai` is now in `pyproject.toml`'s `agent` group; nothing else in that file is in scope. Import the schemas from `agent/schemas.py` — do **not** redefine them; P0.3 is the transport, not the contract. Every call goes through `sentinel/common/ledger.py` with a real `node` (no default, on purpose).
+- **Done so far:**
+  - **`google-genai 2.19.0` installed** (`agent` group). Note the `>=1.0` floor resolves to a 2.x major.
+  - **Gemini's schema field settled: `response_json_schema`, not `response_schema`.** The two are mutually exclusive and take different dialects — `response_schema` is a restricted OpenAPI 3.0 subset, `response_json_schema` takes JSON Schema, which is what `model_json_schema()` emits. `prefixItems`, `$ref`, `$defs` and `additionalProperties` are supported by name on the latter. **Consequence: no P0.2 schema needs changing for Gemini**, and the three keywords the 23:20 block flagged as rejection suspects are not suspects. Both fields still require `response_mime_type="application/json"` alongside; omitting it is a silent no-op.
+  - **`maxLength` is unsupported on either field.** The 400-char observation cap is Pydantic-side only, so an over-long observation is **failure mode 3** and costs a retry. P0.4 must attribute part of its retry rate to that field rather than to model quality.
+  - **`SchemaRejectedError`** written — failure mode 1 as a type, not a flag. Derives from `Exception`, not `ValueError` (Pydantic's `ValidationError` is a `ValueError`; a broad `except ValueError` upstream would otherwise swallow it). Carries `provider`, `model`, `schema_name`, `detail`.
+  - **The seam contract amended and swept.** An adapter returns raw text plus token counts **and** classifies a schema rejection — the one irreducibly vendor-specific question, since a 400 from Google and one from Groq differ in shape. Rule: *the adapter owns every question whose answer is vendor-specific, and nothing whose answer is not.* Updated in `llm.py`, `structured-outputs.md`, `GRANDPLAN.md` P0.3, and `interview-prep.md`.
+  - `make verify` green: 54 tests, lint, format, drift checks.
+- **Not done:**
+  - **Both adapters.** Gemini first — it carries the main path.
+  - `structured_call` itself: dispatch on a `"provider:model"` id, parse, **retry exactly once** feeding the error back, then ledger. The retry count must stay separable from the first attempt or P0.4 cannot report retry-to-success. The loop must catch the two retryable failures **by name** so `SchemaRejectedError` propagates structurally rather than via an `if`.
+  - `tests/test_llm.py`. **Decided: live calls against the free tier, skipped when a credential is absent** — a mocked round-trip proves only that our parser works, and the proof line says "round-trip through both providers".
+- **Last error / blocker:** none.
+- **Next step:** write `_gemini_complete(...) -> RawCompletion` in `llm.py` — build `types.GenerateContentConfig` with `response_json_schema=Model.model_json_schema()`, `response_mime_type="application/json"` and `system_instruction`; call `client.models.generate_content`; read token counts off `usage_metadata`; catch the SDK's `ClientError` and raise `SchemaRejectedError` on a schema refusal, re-raising anything else.
+- **Dirty files at checkpoint:**
+  - `M docs/GRANDPLAN.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `M docs/structured-outputs.md`
+  - `M pyproject.toml`
+  - `M sentinel/common/llm.py`
+  - `M uv.lock`
+- **HEAD at checkpoint:** `2e0a37c` docs: structured outputs -- how a model is actually forced to emit a shape
+
 ## [2026-08-25 23:20 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Claude Code — stopped at a clean boundary after a repo-wide sweep. **This block supersedes the 22:53 one directly below it, which describes a four-provider design that no longer exists.** Read this one; the older one is history.

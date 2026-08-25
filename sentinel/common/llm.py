@@ -43,13 +43,55 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 
+class SchemaRejectedError(Exception):
+    """Failure mode 1: the API refused the schema, so no model ever saw the prompt.
+
+    This is a fact about **us**, not about the model. The request never reached
+    a sampler; some keyword in our emitted JSON Schema is not in the dialect the
+    endpoint accepts. An identical resend therefore fails identically, which is
+    why this exception exists as a distinct type rather than a flag.
+
+    **The no-retry rule is structural, not conditional.** `structured_call`'s
+    loop catches only the two retryable failures *by name*; everything else
+    propagates. So this error escapes because the loop never mentions it -- there
+    is no `if` guarding it that a later edit could quietly drop. Retrying a
+    schema rejection would burn a call, add latency, and add attempts that never
+    had a chance to the retry-to-success rate SPEC §2.4's ~95% gate reads.
+
+    Deliberately derives from `Exception`, not `ValueError`. Pydantic's
+    `ValidationError` is a `ValueError`, and a broad `except ValueError` in some
+    future caller would then swallow precisely the error that must reach a human.
+
+    The remedy is always the same and is always ours (ADR-007): change the
+    schema in `agent/schemas.py`, once. Never a per-provider translation layer --
+    that would make the conformance spike measure our own translation code.
+    """
+
+    def __init__(self, *, provider: str, model: str, schema_name: str, detail: str) -> None:
+        self.provider = provider
+        self.model = model
+        self.schema_name = schema_name
+        self.detail = detail  # the provider's own message, verbatim
+        super().__init__(f"{provider}:{model} rejected schema {schema_name!r}: {detail}")
+
+
 @dataclass(frozen=True, slots=True)
 class RawCompletion:
     """What a provider adapter returns: undecoded text, plus the provider's own token counts.
 
-    An adapter's entire job. It does not parse, validate, retry, or ledger --
-    those are provider-independent and live in `structured_call` below, written
-    once instead of four times.
+    An adapter's entire job, with exactly one addition: it must also **classify
+    a schema rejection**, raising `SchemaRejectedError` when its provider refuses
+    the schema outright. It does not parse, validate, retry, or ledger -- those
+    are provider-independent and live in `structured_call` below, written once
+    instead of once per provider.
+
+    The classification is the adapter's job for the same reason the rest is not:
+    it is the one part that is irreducibly vendor-specific. Recognising a schema
+    rejection means reading a 400 response in Google's error shape or Groq's, and
+    those differ. Putting that in `structured_call` would drag vendor error
+    formats into the layer the seam exists to keep vendor-free. So the adapter
+    answers the vendor-specific question -- "did this endpoint refuse my schema?"
+    -- and the shared layer acts on the vendor-neutral answer.
 
     Token counts are the provider's reported numbers, never a local estimate:
     `ledger.py` prices every call from these, and a tokenizer approximation that

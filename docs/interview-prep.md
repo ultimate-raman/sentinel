@@ -93,11 +93,13 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 
 ## The seam — what a provider adapter is allowed to do
 
-**Q. You support four LLM providers. How do you keep that from becoming four codebases?**
+**Q. You talk to more than one LLM provider. How do you keep that from becoming two codebases?**
 
-> By being strict about the seam. An adapter has exactly one job: talk to its provider, return raw text and the provider's token counts. That's it. It doesn't parse, validate, retry, or write to the cost ledger — all of that is provider-independent, so it's written once, above the adapters.
+> By being strict about the seam. An adapter has one job: talk to its provider, return raw text and the provider's token counts. It doesn't parse, validate, retry, or write to the cost ledger — all of that is provider-independent, so it's written once, above the adapters.
 >
-> The reason that matters isn't tidiness, it's measurement. I'm running a conformance spike to compare how well four providers hold a schema. If each adapter had its own retry rule and its own parse logic, the differences in the results table would partly be *my* inconsistencies rather than theirs. Keeping the adapters dumb is what makes the comparison mean something.
+> One exception: the adapter decides whether the API *refused the schema*, and raises a typed error if so. That's the one failure that must never retry, and recognising it means reading a 400 in that vendor's error format — Google's and Groq's look nothing alike. The rule is that the adapter owns every question whose answer is vendor-specific and nothing whose answer isn't. "Did this endpoint refuse my schema?" is one. "Should I retry?" and "what did that cost?" aren't.
+>
+> The reason the discipline matters isn't tidiness, it's measurement. I run a conformance spike on how well a model holds a schema. If each adapter had its own retry rule and its own parse logic, the differences in the results table would partly be *my* inconsistencies rather than the model's. Keeping the adapters dumb is what makes the number mean something.
 
 **If they ask what's actually different between providers.**
 
@@ -145,7 +147,7 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 >
 > Then `model_json_schema()` turns it into a dict — properties, types, required fields. That dict goes out on the request, in whatever field the vendor wants, with the strict flag set. That step is the muzzle; skip it and the model samples freely.
 >
-> The adapter hands me back raw text and the provider's token counts. Nothing else — it doesn't parse and it doesn't retry.
+> The adapter hands me back raw text and the provider's token counts. It doesn't parse and it doesn't retry — the only other thing it can do is raise, if the API refused the schema outright rather than answering.
 >
 > Then `model_validate_json()` on that same class checks the reply. **Same class at both ends** — one blueprint, used to build the request and again to check the answer. If I ever had two schemas there, that's a copy-paste bug waiting to drift.
 >
@@ -227,3 +229,23 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 **Three failure modes I keep separate, which is easy to get wrong.**
 
 > The API rejecting the schema, the model returning unparseable text, and valid JSON that fails validation. Collapsing those into "failed" makes the whole measurement useless — the first is a fact about my schema, the third is a fact about the model. And only the last two are worth retrying: resending an identical schema to the same endpoint fails identically, so retrying a schema rejection burns a call and pollutes the retry-to-success rate with attempts that never had a chance.
+
+## Are your schema constraints actually enforced?
+
+> Shape is. Most constraints aren't.
+>
+> Gemini takes the schema in one of two fields. `response_schema` is a restricted OpenAPI
+> subset; `response_json_schema` takes real JSON Schema, which is what Pydantic emits — so
+> tuples, `$ref`, `$defs` and `additionalProperties: false` all go over the wire unmodified.
+> Either one needs the JSON mime type set alongside it, or the schema is silently ignored and
+> you get prose back with no error.
+>
+> `maxLength` isn't supported on either. My 400-character cap on observation text isn't
+> enforced at sampling time at all — Pydantic re-checks it on the way back, so an over-long
+> observation surfaces as a validation failure and a retry, not a truncated string.
+
+**Why that matters for reading the numbers.**
+
+> Part of my retry rate is one known unenforced field, not a model that can't follow
+> instructions. Constrained decoding guarantees an object of the right shape. It doesn't
+> guarantee the values inside satisfy every predicate you attached to them.

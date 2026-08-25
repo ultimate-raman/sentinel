@@ -208,7 +208,7 @@ Proof: `model_json_schema()` prints for each; a deliberately invalid instance ra
 
 **P0.3 · Provider abstraction**
 Build: `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
-Learn: what a provider seam is for — an adapter returns raw text plus token counts and nothing else, so parse, retry and ledger are written once instead of per provider. Also the three failure modes that must not be collapsed: the API rejected the *schema*, the model returned unparseable text, or it returned valid JSON that failed Pydantic. Only the last two deserve a retry.
+Learn: what a provider seam is for — an adapter returns raw text plus token counts, and classifies one thing only (did this endpoint *refuse the schema*, raising `SchemaRejectedError`), so parse, retry and ledger are written once instead of per provider. The one exception is deliberate: recognising a rejection means reading a vendor's error shape, so it is the only irreducibly provider-specific part. Also the three failure modes that must not be collapsed: the API rejected the *schema*, the model returned unparseable text, or it returned valid JSON that failed Pydantic. Only the last two deserve a retry.
 Proof: all four schemas round-trip through both providers in one test run.
 
 **P0.4 · The conformance harness**
