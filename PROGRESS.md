@@ -30,7 +30,7 @@
 ## Phase 0 — Provider schema spike
 
 - [x] **P0.1** — The closed taxonomy  `0647945`
-- [x] **P0.2** — The four schemas  `40735ff`
+- [x] **P0.2** — The four schemas  `8e6c734`
 - [ ] **P0.3** — Provider abstraction
 - [ ] **P0.4** — The conformance harness
 - [ ] **P0.5** — Run and record

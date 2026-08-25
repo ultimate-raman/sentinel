@@ -156,3 +156,36 @@ description over 120 chars or containing `SPEC.md`, `GRANDPLAN`, `§`, `P0.`, `T
 **The general lesson.** When an artifact is generated *from* your source code and sent
 somewhere, run the generator and read the output before believing the tests. Green tests
 proved the schema was correct; only printing it showed what was in it.
+
+---
+
+## Editing repo files with Python on Windows — P0.2, 2026-08-25
+
+**Symptom.** Long prose edits to `GRANDPLAN.md`, `STATUS.md` and `agent-handoff.md` were made
+with a small Python script using `pathlib.Path.write_text()`. Every edit was correct. But
+`git diff --stat` reported **933 insertions and 911 deletions** on `GRANDPLAN.md` for what was
+a 22-line addition, and 199 changed lines on the append-only handoff file. `git diff
+--ignore-all-space` showed the truth: 22 insertions, 0 deletions.
+
+**Diagnosis.** This repo is LF throughout, with no `.gitattributes` and `core.autocrlf=false`.
+Python's text mode on Windows translates `\n` to `\r\n` on *write*, regardless of what the
+file had before. So every line of every file touched that way was rewritten. Nothing errored,
+the content was right, tests passed, and `make verify` was green — the only visible symptom
+was a diff stat that nobody is required to look at. The real cost is `git blame`: a file whose
+every line changed in one commit has lost its authorship history, and on `agent-handoff.md`
+that directly violates the append-only rule in AGENTS.md §4.
+
+**Resolution.** Rewritten as bytes — `p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n'))` —
+and the offending commit amended before it was pushed, so the damage never entered history.
+Diffs went from 933/911 to 22/0. Shell heredocs (`cat >> file <<'EOF'`) do **not** have this
+problem and are the safer default for appending prose here. If Python must be used, pass
+`newline="\n"` explicitly or work in binary.
+
+**Not yet done:** a `.gitattributes` with `* text=auto eol=lf` would make this structurally
+impossible rather than a thing each agent must remember. That is a repo-wide config change and
+was deliberately not made under a P0.2 commit — it is a one-line task for whoever picks it up.
+
+**The general lesson.** `make verify` checks whether the content is correct. It does not check
+whether the *diff* is sane. On any commit touching a file you did not create, read
+`git diff --stat` before committing: a rewrite masquerading as an edit looks identical to a
+clean edit from inside the editor, and identical to a passing test suite.

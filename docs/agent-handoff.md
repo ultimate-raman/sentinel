@@ -18,6 +18,29 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-25 21:14 IST] P0.3 — Provider abstraction — BLOCKED
+
+- **Last tool:** Claude Code — stopped at a clean boundary after committing P0.2. P0.3 is **not started** and cannot start: it is the first step in the project that makes a real LLM call.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering OpenAI, Anthropic, Groq, Ollama; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** the same schema round-trips through all four providers in one test run.
+- **Verify command:** `source scripts/env.sh && make check-keys` **first** — it must exit 0 before P0.3 is workable. Then `uv run pytest tests/test_llm.py` (file does not exist yet — create it).
+- **In scope:** `sentinel/common/llm.py` and `tests/test_llm.py`. Import the schemas from `agent/schemas.py` (P0.2, committed) — do **not** redefine or modify them; P0.3 is the transport, not the contract. Every call must go through `sentinel/common/ledger.py` with a real `node` value (there is no default, on purpose) and the `SENTINEL_RUN_TIER` stamp from ADR-006. Building the conformance harness itself is P0.4, a separate step and commit.
+- **Done so far:**
+  - Nothing. Step not started — blocked before the first line.
+- **Not done:**
+  - `structured_call(model_id, schema, system, user)` over OpenAI, Anthropic, Groq, Ollama
+  - The retry-once-on-parse-failure path. Note this is the same retry the §2.4 decision gate measures ("below ~95% **after one retry**"), so its semantics are not an implementation detail — one retry, and the retry must be counted separately from the first attempt or P0.4 cannot report retry-to-success
+  - Ledger integration on every call
+  - `tests/test_llm.py` round-tripping one schema through all four providers
+- **Blocker:** `GROQ_API_KEY` and `GOOGLE_API_KEY` are unset. Both are free, no-card signups (console.groq.com, aistudio.google.com). **A human must do this** — see STATUS.md's Blockers section. The paid pair (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) is *not* required here per ADR-006; `make check-keys` does not fail on it.
+- **Next step:** Run `make check-keys`. If it exits non-zero, **stop and tell the human** — do not scaffold P0.3 against mock providers to look productive, because the entire point of Phase 0 is measuring real provider behaviour and a mocked round-trip proves nothing the §2.4 gate needs.
+  If it exits 0: read SPEC §2.4 and GRANDPLAN P0.3, then write `structured_call` starting with Groq, since Groq is the provider the gate is actually about.
+- **Useful context from P0.2 (read before writing the provider adapters):** the three providers implement structured output by *different mechanisms* — OpenAI strict `json_schema`, Anthropic forced tool-use, Groq JSON mode — and they do not accept the same schema features. Specifically: `Hypothesis` is the only one of the four schemas whose emitted JSON Schema contains a `$ref`/`$defs` (from the `RootCauseClass` enum); the other three inline their enums because they use `Literal`. `$ref` resolution is the thinner path across providers. If one schema fails on one provider, check that before blaming the model. All four schemas emit `additionalProperties: false`, which OpenAI strict mode requires and some providers reject — if a provider errors on the schema itself rather than the completion, that key is the first suspect.
+- **Dirty files at checkpoint:**
+  - (clean — work is committed)
+- **HEAD at checkpoint:** `40735ff` P0.2: the four schemas, with constraints proven to reach the emitted JSON Schema
+
 ## [2026-08-25 04:10 IST] P0.2 — The four schemas — OPEN
 
 - **Last tool:** Claude Code — stopped at a clean boundary after committing P0.1. P0.2 is **not started**.
