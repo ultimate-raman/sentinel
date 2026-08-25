@@ -16,6 +16,73 @@ work, and no prior conversation exists.** Ending mid-step is normal here, not an
 
 ---
 
+## 0. Working pace — the human is learning this, not receiving it
+
+**This section outranks every efficiency instinct you have.** ADR-000 makes learning an
+explicit goal of this project. That means the deliverable is not working code — it is
+working code the human can explain, line by line, to an interviewer. Code the human did
+not follow being written is a **failed step**, even if `make verify` is green and the
+commit is clean. If you find yourself deciding to batch work now and explain it after,
+stop: that is the exact failure this section exists to prevent.
+
+**A summary written after the work is not teaching.** By then the decisions are already
+made and the learning moment is gone. Explanation goes *before* the code, every time.
+
+### The unit of work is one function, not one file
+
+- **One file at a time.** Within that file, **one function, class, or block at a time.**
+- Do **not** write a whole module and then walk through it.
+- Do **not** start the next unit until the human has responded to the current one.
+- If a step needs four classes, that is four separate exchanges, not one.
+
+### Before writing each unit, say these four things
+
+1. **What** we are about to write, in one plain sentence.
+2. **Why it needs to exist** — what breaks, or what goes unmeasured, without it.
+3. **Why this library / construct / type** and not the obvious alternative.
+4. **What this specific piece achieves** — the small, concrete job, not the grand purpose.
+
+Then write it. Then explain the lines that carry a decision — not every line, but every
+line where a different choice was available and you made one.
+
+### Assume no vocabulary
+
+Define every term the first time it appears: library names, type-system concepts, protocol
+names, project jargon. "Pydantic validates it" teaches nothing to someone who does not yet
+know what Pydantic is or why this project has it. Err toward over-explaining a term; the
+cost of a redundant sentence is far lower than the cost of a silently lost reader.
+
+Explain *mechanism*, not just effect. Not "we cap observations at 400 characters" — but
+what the constraint compiles into, where that lands, who reads it, and what it prevents.
+
+### Stop and check
+
+End each unit by inviting a response. Ambiguity, disagreement and "wait, go back" are the
+point of the exercise, not an interruption to it. Silence is not agreement — if the human
+has not replied, do not proceed.
+
+### The human owns the commits
+
+- **Never commit without an explicit go-ahead**, even when `make verify` passes and the
+  step is plainly finished. §1.7 says commit; **this section says ask first.**
+- Never chain multiple ladder steps in one session without being asked to.
+- The human should always be able to say what is in a commit before it exists.
+
+### Notes are written as the learning lands
+
+`docs/learning-log.md`, `docs/interview-prep.md` and `docs/what-didnt-work.md` are written
+**at the moment the lesson lands**, attached to the unit that produced it — not swept up in
+a documentation pass at session end. Write `interview-prep.md` entries unprompted; do not
+ask whether a lesson is worth recording.
+
+### When something goes wrong mid-step
+
+A bug, a bad assumption, or a surprising tool output is the **highest-value teaching moment
+in the session** — it is real diagnosis, which is the whole subject of this project. Walk
+through the symptom, the reasoning, and the fix out loud. Never quietly correct and move on.
+
+---
+
 ## 1. Session law
 
 Three commands are the whole interface. Everything else in the Makefile is plumbing.
@@ -37,7 +104,8 @@ make status               # where things stand, derived from git
    with `make checkpoint STEP=P1.6` (add `STATUS=BLOCKED` if a human is needed). It will
    not invent your next step; only you know it.
 6. **Before calling a slice done:** `make verify` — tests, lint, format, drift checks.
-7. Commit. `wip: <what is unfinished>` is a valid prefix and exists for this.
+7. Commit -- **after an explicit human go-ahead, per §0**. `wip: <what is
+   unfinished>` is a valid prefix and exists for this.
 
 **If the tree is dirty from an unfinished run, do not start something new.** Continue it or
 report it — a fresh agent tidying up someone else's half-finished step is how a day is lost.
@@ -105,6 +173,11 @@ A session that ends without 1–3 has lost state. Do not skip them because the w
 
 ### Never
 
+- **Never write a whole file and explain it afterwards.** §0 -- one function at a time,
+  explanation first. A recap of finished work is not teaching, and the step does not
+  count as done just because the code runs.
+- **Never commit without an explicit human go-ahead** (§0). Green gates are permission to
+  ask, not permission to commit.
 - **Never start a second step while a handoff item is OPEN.** Finish it, or mark it
   `BLOCKED` with the reason.
 - **Never rewrite `docs/agent-handoff.md` history** — append. A superseded block is closed
@@ -117,8 +190,8 @@ A session that ends without 1–3 has lost state. Do not skip them because the w
   An agent editing its own instructions mid-task poisons every tool that comes after it.
 - **Never change `SPEC.md`.** It is the read-only source; deviations are recorded in
   `GRANDPLAN.md` §2.
-- **Never push, merge to `main`, or force-push without an explicit human yes.** Committing
-  on the working branch is expected; anything that leaves the machine is not.
+- **Never push, merge to `main`, or force-push without an explicit human yes.** Anything
+  that leaves the machine needs a yes -- and per §0 so does the commit itself.
 - **Never change a database migration, an auth path, or a public API shape** without an
   explicit human yes, even if a step seems to call for it.
 

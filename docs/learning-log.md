@@ -297,3 +297,23 @@ four responsibilities it names became four fields, recorded as a derivation in G
 rather than quietly invented. The follow-up worth having ready is why there is no `reasoning`
 field: a free-text escape hatch would make the §2.4 conformance gate easier to pass and
 therefore less informative about the thing it exists to measure.
+
+**One more thing worth being honest about.** Earlier in the P0.2 conversation I said the
+`max_length=400` cap "constrains decoding" — making it sound like the provider physically
+can't return a longer string. That's an overclaim. Providers only hard-enforce a *subset* of
+JSON Schema keywords (OpenAI's strict mode, for instance, doesn't treat `maxLength` as a wall).
+So `maxLength: 400` in the emitted schema is really more like a sign on the door: it tells the
+model the rule, and strongly nudges it, but **Pydantic's own check on the returned string is
+the thing that actually guarantees the cap.** The honest description is "advisory at the
+provider, enforced on the way back in" — and that gap between what a schema *asks for* and
+what it *guarantees* is exactly the kind of per-provider quirk P0.4 exists to go measure
+instead of assume.
+
+**A testing habit worth naming, because we'll reach for constantly from here on:** when your
+code's real output is a generated artifact that gets sent somewhere else — a JSON Schema to a
+provider, a prompt to a model, a report to a file — **test the artifact, not just the code
+that made it.** `test_the_400_char_cap_reaches_the_provider` doesn't check "does a long string
+raise" (that's testing Pydantic, which is already tested upstream). It checks that `400`
+actually shows up in the dict you're about to ship. A refactor could keep the raise working
+and silently stop emitting the number — ordinary tests would stay green while the model quietly
+stopped being told the rule.

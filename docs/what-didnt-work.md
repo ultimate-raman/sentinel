@@ -189,3 +189,28 @@ was deliberately not made under a P0.2 commit — it is a one-line task for whoe
 whether the *diff* is sane. On any commit touching a file you did not create, read
 `git diff --stat` before committing: a rewrite masquerading as an edit looks identical to a
 clean edit from inside the editor, and identical to a passing test suite.
+
+---
+
+## Two spellings of the same file — AGENTS.md §0 session, 2026-08-25
+
+**Symptom.** Writing `AGENTS.md` §0, a scratch file was saved to the path the shell (Git Bash)
+reported: `/c/Users/RAMANA~1/AppData/Local/Temp/.../scratchpad/section0.md`. A follow-up Python
+script tried to read that exact string and got `FileNotFoundError` — for a file that
+demonstrably existed, one command earlier, at that exact location.
+
+**Diagnosis.** This machine runs two path dialects at once and neither one is wrong. Git Bash
+is a POSIX-flavoured shell, so it maps the C: drive to `/c/...` and every `ls`, `cat`, `cd`
+in that shell understands it. But the `python` on PATH is a native Windows build, and Windows
+paths are `C:\Users\...` (or the forward-slash-tolerant `C:/Users/...`) — it has never heard
+of `/c/`. Same file. Two names. Whichever tool you hand the wrong dialect to reports the file
+as simply not existing, which reads exactly like a typo and nothing like a translation problem.
+
+**Resolution.** Rewrote the path in Windows form (`C:/Users/...`) before handing it to Python,
+and it worked immediately. General rule for this environment: **bash commands get `/c/...`
+paths; anything invoked as a Python subprocess gets `C:/...` paths** — don't assume a path
+that worked in one tool will work verbatim in the other.
+
+**The general lesson.** On a mixed Windows/Git-Bash box (ADR-002's whole reason for existing),
+"file not found" is not always a location problem — it can be a *dialect* problem, and the fix
+is a spelling change, not a search.

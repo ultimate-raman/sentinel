@@ -56,3 +56,13 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > I put a note to the next engineer in a model's docstring — where the fields came from, which spec section. Then I actually printed the schema, and there it was as the `description`. Pydantic promotes docstrings into the emitted schema, so that note was 38% of that schema's payload, billed on every call, being read by the model as documentation. And it was the one schema our provider-routing decision was gated on, so it would have quietly skewed the number we were about to make a decision from.
 >
 > Rule now: docstrings are model-facing, `#` comments are agent-facing, and a test fails the build if a description exceeds 120 characters or mentions a spec section. The broader lesson is that green tests told me the schema was *correct*; only printing it told me what was *in* it.
+
+**If they ask "does the schema actually stop the model, or just ask nicely?"**
+
+> Neither, cleanly — and that gap is worth knowing rather than glossing over. Providers only
+> hard-enforce a subset of JSON Schema keywords. `maxLength: 400` in the schema is more like a
+> sign on the door than a wall: it tells the model the rule and shapes its output, but it's
+> Pydantic's own check on the response that actually guarantees the cap holds. So the honest
+> claim is "advisory going in, enforced coming back" — and measuring exactly where each
+> provider's advisory-vs-enforced line sits is a chunk of what the Phase 0 conformance spike is
+> for, instead of just assuming the schema is a contract.
