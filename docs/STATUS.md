@@ -1,21 +1,25 @@
 # STATUS
 
-**Phase:** F (Foundations) — one item from closing; Phase 0 underway in parallel
-**Current step:** P0.3 (agent work, BLOCKED on keys) · F0 (finish, human) — API keys are now the critical path
+**Phase:** F (Foundations) — complete but untagged; Phase 0 underway
+**Current step:** P0.3 (agent work, IN PROGRESS — provider seam written, adapters next)
 **Read first:** [`AGENTS.md`](../AGENTS.md) — the session contract, tool-agnostic
 **Source spec:** [`docs/SPEC.md`](SPEC.md) · **Ladder:** [`docs/GRANDPLAN.md`](GRANDPLAN.md) · **Checkboxes:** [`PROGRESS.md`](../PROGRESS.md)
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
 
 ## Next 3 steps
 
-> **P0.2 is done.** The next agent step, P0.3, is the first one that makes an LLM call — so
-> the key blocker below is now on the critical path rather than running in parallel.
+> **Keys landed 2026-08-25** — `make check-keys` exits 0 (`Development ready. run_tier=dev`,
+> and the paid pair is present too, though ADR-006 keeps it unused until the final run).
+> P0.3 is underway. The one outstanding dependency is **Ollama**, which is not installed.
 
-1. **F0 (finish) — HUMAN, now blocking** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
-2. **P0.3 — AGENT, needs the keys above** — provider abstraction, `sentinel/common/llm.py`: one `structured_call(model_id, schema, system, user)` over OpenAI, Anthropic, Groq, Ollama; retry-once-on-parse-failure; every call ledgered with a real `node`. Proof: the same schema round-trips through all four providers in one test run
-3. **P0.4 — AGENT, needs the keys** — `spike/schema_conformance.py`, 20 calls × 4 schemas × 4 models. Note for whoever runs it: `Hypothesis` is the only one of the four whose schema emits a `$ref`/`$defs` (from `RootCauseClass`); if a provider fails on that schema alone, suspect `$ref` resolution before suspecting the model
+1. **P0.3 — AGENT, in progress** — provider abstraction, `sentinel/common/llm.py`: one `structured_call(model_id, schema, system, user)` over **Groq, Gemini, Cerebras, Ollama** (revised from the spec's paid list — GRANDPLAN §2.4); retry-once-on-parse-failure; every call ledgered with a real `node`. Proof: the same schema round-trips through all four providers in one test run. **Done so far:** `RawCompletion` and `StructuredResult[T]`, the seam the adapters plug into. **Next:** the Groq adapter, because Groq's JSON mode is the weakest of the four and the one §2.4's gate is about
+2. **Ollama install — HUMAN, blocks P0.3's *proof line* only** — `winget install Ollama.Ollama`, then `ollama pull llama3.2:3b`. The adapter can be written without it; the four-provider round-trip test cannot pass without it
+3. **F0 (finish) — HUMAN** — **tag `v0.0-foundations`** and Phase F closes. Nothing technical is outstanding; the keys were the last item
+4. **P0.4 — AGENT, after P0.3** — `spike/schema_conformance.py`, 20 calls × 4 schemas × 4 models. Note for whoever runs it: `Hypothesis` is the only one of the four whose schema emits a `$ref`/`$defs` (from `RootCauseClass`); if a provider fails on that schema alone, suspect `$ref` resolution before suspecting the model. Gemini is the likeliest to fail it — `responseSchema` is a restricted OpenAPI dialect, not JSON Schema
 
 ## Done
+- **F0 (keys) — 2026-08-25.** All provider credentials in `.env`; `make check-keys` exits 0 with `Development ready. run_tier=dev` and `Final scored run available.` **Phase F has nothing technical outstanding — it needs only the `v0.0-foundations` tag**
+- **GRANDPLAN §2.4 deviation recorded (2026-08-25)** — the conformance spike runs on the four *dev-tier* providers (Groq, Gemini, Cerebras, Ollama), not SPEC §2.4's paid list. Reason: ADR-006 postdates both the spec and the P0.3 ladder line, and the old list omitted Gemini, which ADR-006 had made the dev-tier ranker. Carries one forward obligation — **the paid pair's conformance is now unmeasured, so the first `final`-tier run must be a smoke run, not the scored one**
 - Environment audited (2026-08-24)
 - `docs/GRANDPLAN.md` written — 117 steps across Phases F, 0, 1, 2, 2.5, 3, 4, 5, 5.5a, 5.5b, 6
 - **F0 (tooling)** — JDK 21, kind 0.32.0, Helm 4.2.4, uv 0.12.5, k6 2.2.0, GNU make 4.4.1 installed and verified. ADR-002 records the Git Bash decision
@@ -40,8 +44,8 @@
 - ~~WSL2 vs Git Bash~~ — **decided in F0**, see ADR-002
 
 ## Blockers
-- **Free-tier API keys.** `GROQ_API_KEY` and `GOOGLE_API_KEY` are unset. Both are no-card signups. `cp .env.example .env`, fill in, verify with `make check-keys`. **Now the critical path**: P0.1 and P0.2 are done and made no LLM calls, so P0.3 onward is fully blocked on this. It is also the only thing left in Phase F.
-  The paid pair (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) is **not** a blocker: per ADR-006 it is needed only for the final scored suite, and `make check-keys` does not fail on it. `make check-keys FINAL=1` when that day comes
+- **Ollama not installed.** Partial, and it blocks only P0.3's *proof line*, not its code — three of the four providers (Groq, Gemini, Cerebras) are reachable now. `winget install Ollama.Ollama` then `ollama pull llama3.2:3b`; the daemon should answer on `http://localhost:11434/api/tags`. Ollama matters disproportionately for P0.4: it is the only one of the four that enforces the schema during sampling, so it is the control the other three are read against
+- ~~Free-tier API keys~~ — **cleared 2026-08-25.** All seven providers set; `make check-keys` exits 0. The paid pair is present but stays unused until the final scored run per ADR-006 (`make check-keys FINAL=1` reports it)
 - ~~Docker daemon~~ — **cleared 2026-08-25**
 - ~~Spec §16 not in repo~~ — **cleared 2026-08-25**, `docs/SPEC.md` added and §16 copied into `interview-defense.md` verbatim
 

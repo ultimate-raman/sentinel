@@ -317,3 +317,51 @@ raise" (that's testing Pydantic, which is already tested upstream). It checks th
 actually shows up in the dict you're about to ship. A refactor could keep the raise working
 and silently stop emitting the number — ordinary tests would stay green while the model quietly
 stopped being told the rule.
+
+## P0.3 (in progress) · The provider seam — 2026-08-25
+
+**Learned.** Two ways to model data, and they are not competitors — they answer different
+questions. **Pydantic validates untrusted input**: use it when the values came from outside
+the process (a model's JSON blob, an API payload, a form) and might be wrong. **A dataclass
+packs trusted data**: use it when your own code produced the values and you just want a clean
+container. Both appear in the same flow here, one step apart — Pydantic parses the provider's
+JSON into a `TriageResult`, then a dataclass holds *that parsed object* alongside facts only
+we know: token counts, attempt count, which provider served it. Reaching for Pydantic on the
+second half would be paying validation cost on data that cannot be invalid.
+
+`frozen=True` means **write once**, and it is the right default when the object is *evidence*
+rather than a working value — a receipt, a log line, a measurement, "what happened on this
+call". If later code can still assign to `attempts` or `prompt_tokens`, the record stops being
+true, and a conformance table built from records that drifted is worse than no table.
+
+**Surprised.** Frozen and retrying look incompatible until you see where the boundary goes.
+The instinct is to construct the result and increment `attempts` 1 → 2 as the retry happens —
+which `frozen=True` forbids. The resolution is that **retries are process and the frozen
+dataclass is the snapshot taken after the process ends**: do the work in ordinary local
+variables, and construct the object *once*, with the final numbers. That distinction —
+mutable while working, immutable once recorded — is the whole reason to freeze it, not an
+obstacle to it. Two smaller pieces fell out of the same design: `attempts: int` rather than
+`retried: bool`, because SPEC §2.4's gate is about *rates* ("success first try" vs "success
+after retry") and a boolean cannot produce a rate; and `parsed_first_try` as a `@property`
+computed from `attempts == 1` rather than a stored second field, because a derived fact stored
+twice is a chance for the two copies to disagree. `slots=True` is the third: it drops the
+per-instance `__dict__`, so the objects are smaller *and* a typo'd attribute raises instead of
+silently attaching.
+
+**Would be asked.** "Why does `structured_call` return a wrapper instead of the schema you
+asked for?" Because the answer alone throws away the measurement at the exact moment it is
+observed. §2.4's gate reads "below ~95% **after one retry**", which is only meaningful if
+first-attempt and retry-recovered parses stay distinguishable all the way out to the caller.
+The related design question is the seam: each layer does one job — the **adapter** talks to
+one provider and returns raw text plus token counts, the **shared function** parses, retries
+and ledgers, and the **Pydantic model** defines the shape of the answer. If every adapter also
+parsed and retried, four adapters would invent four subtly different sets of rules, and any
+cross-provider comparison would be measuring our own inconsistency rather than theirs.
+
+**Also settled this session, before any code:** the spike's provider list. SPEC §2.4 and this
+ladder's own P0.3 line both predated ADR-006 and named the paid frontier pair; ADR-006 says
+development is free and local, with paid tokens reserved for the final scored run. The list is
+now Groq, Gemini, Cerebras, Ollama — recorded as a deviation in GRANDPLAN §2.4. The catch that
+made it worth stopping over: the old list omitted **Gemini**, which ADR-006 had made the
+dev-tier ranker, so the conformance table would have measured every provider except the one
+the graph leans on hardest.

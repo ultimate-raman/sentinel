@@ -66,3 +66,39 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > claim is "advisory going in, enforced coming back" — and measuring exactly where each
 > provider's advisory-vs-enforced line sits is a chunk of what the Phase 0 conformance spike is
 > for, instead of just assuming the schema is a contract.
+
+---
+
+## Pydantic or dataclass — why both, one step apart
+
+**Q. You use Pydantic everywhere for the model outputs, then plain dataclasses right next to them. Why not pick one?**
+
+> Because they answer different questions. Pydantic is for data that came from *outside* and might be wrong — the provider's JSON blob is the obvious case. A dataclass is for data my own code just produced and I only need a clean container for.
+>
+> They end up one step apart in the same flow. Pydantic parses the model's response into a `TriageResult` — that's the untrusted half. Then a frozen dataclass wraps that parsed object together with things only we know: token counts, how many attempts it took, which provider served it. Running validation on the second half would be paying a cost on data that can't be invalid.
+
+**If they ask why the dataclass is frozen.**
+
+> Because it's evidence, not a working value. It's closer to a receipt or a log line than to a variable — it records what happened on one call. If some later code can still assign to `attempts`, the record stops being true, and every conformance number computed from it inherits the drift. Freezing makes that a `FrozenInstanceError` at the point of the bug instead of a wrong number three steps downstream.
+
+**If they push: "how do you count retries on an immutable object?"** — this is the good follow-up
+
+> You don't, and that confusion is worth walking through because it's where the design actually is. The instinct is to build the result and tick `attempts` from 1 to 2 as the retry happens, which frozen forbids. But retries are *process*, and the frozen object is the *snapshot taken after the process ends*. So the retry loop runs in ordinary local variables, and the object gets constructed once, at the end, with the final numbers. Mutable while working, immutable once recorded — that separation is the reason to freeze it, not an obstacle to it.
+
+**If they ask about the small choices.**
+
+> `attempts` is an int, not a `retried` boolean, because the decision gate I'm measuring against is a *rate* — success on first try versus success after a retry — and a boolean can't produce a rate. And `parsed_first_try` is a property computed from `attempts == 1` rather than a stored field, because a derived fact stored twice is just two things that can disagree.
+
+---
+
+## The seam — what a provider adapter is allowed to do
+
+**Q. You support four LLM providers. How do you keep that from becoming four codebases?**
+
+> By being strict about the seam. An adapter has exactly one job: talk to its provider, return raw text and the provider's token counts. That's it. It doesn't parse, validate, retry, or write to the cost ledger — all of that is provider-independent, so it's written once, above the adapters.
+>
+> The reason that matters isn't tidiness, it's measurement. I'm running a conformance spike to compare how well four providers hold a schema. If each adapter had its own retry rule and its own parse logic, the differences in the results table would partly be *my* inconsistencies rather than theirs. Keeping the adapters dumb is what makes the comparison mean something.
+
+**If they ask what's actually different between the four.**
+
+> The enforcement mechanism, and they're genuinely not the same thing. Groq's JSON mode treats the schema as a hint. Gemini has `responseSchema`, which is a restricted OpenAPI dialect, so some keywords get dropped in translation. Cerebras is OpenAI-compatible `json_schema`. Ollama compiles the schema to a GBNF grammar and constrains sampling, so malformed JSON is unreachable rather than just unlikely. Four different points on the "asks nicely" to "physically can't" spectrum — which is exactly why it's worth measuring rather than assuming.

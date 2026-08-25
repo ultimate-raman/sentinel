@@ -68,7 +68,10 @@ session end once Phase 4 begins.
 
 ---
 
-## 2. Two deliberate deviations from the spec
+## 2. Deliberate deviations from the spec
+
+*Append a subsection here whenever the build departs from `SPEC.md`. The spec is never edited
+to match reality (AGENTS.md §2) — this section is where reality is recorded instead.*
 
 ### 2.1 A thin eval harness lands in Phase 2.5, not Phase 5
 
@@ -114,6 +117,42 @@ the thing most likely to separate providers, which is exactly what a gate should
 
 **If the spec's own field list ever surfaces**, reconcile against `agent/schemas.py` and re-run
 P0.4 rather than assuming the numbers carry over.
+
+### 2.4 The conformance spike runs on the four dev-tier providers, not the spec's paid four (P0.3, 2026-08-25)
+
+SPEC §2.4 sizes the spike against *"Groq Llama 3.3 70B, GPT-4o-mini, Claude Haiku, chosen
+frontier"*, and this ladder's own P0.3 line said `OpenAI, Anthropic, Groq, Ollama`. Both were
+written **before ADR-006**, which established the two-tier provider strategy: free and local
+for all development, the paid frontier pair reserved for the single final scored run.
+
+**What was done.** P0.3 and P0.4 now cover **Groq, Gemini, Cerebras, Ollama**. Two changes from
+the old list — the paid pair is out, and **Gemini is in**.
+
+**Why.** Three reasons, in order of weight:
+
+1. **The old list contradicted ADR-006.** The spike is development work. Buying tokens to
+   measure it is exactly the spend ADR-006 decided against, and the decision was reaffirmed at
+   the moment P0.3 started, with the paid keys sitting available and unused.
+2. **Gemini was missing from a table it has to appear in.** ADR-006 makes Gemini the dev-tier
+   frontier A — hypothesis ranker and remediation planner, the most-called capable model in the
+   project. Conformance-testing every provider *except* the one the graph leans on hardest
+   would have produced a table that could not inform ADR-001's routing decision.
+3. **The four free providers are the better experiment,** which ADR-006 already argued. They
+   are four genuinely different enforcement mechanisms — Groq JSON mode (a hint), Gemini
+   `responseSchema` (a restricted OpenAPI dialect, lossy in translation), Cerebras
+   OpenAI-compatible `json_schema`, and Ollama's GBNF grammar (enforced during sampling, so
+   malformed JSON is unreachable rather than unlikely). The old list spent two of its four
+   slots on strict-decoding implementations that were going to agree with each other.
+
+**What this does not change.** The §2.4 decision gate is untouched: Groq's `TriageResult`
+conformance below ~95% after one retry still forces either a flattened schema or a different
+triage model. Groq is in both lists, and it is the provider the gate is about.
+
+**Consequence to carry forward.** The paid pair's conformance is now *unmeasured*. That is
+acceptable because in `final` tier they serve only two nodes (ranker and judge), but it means
+**the first `final`-tier run must not be the scored one** — a smoke run on those two models has
+to confirm they parse the schemas before results depend on it. Recorded here so that step is
+not discovered late.
 
 ---
 
@@ -207,12 +246,12 @@ Learn: Pydantic v2 validation; Literal vs Enum in emitted JSON Schema — they s
 Proof: `model_json_schema()` prints for each; a deliberately invalid instance raises ValidationError.
 
 **P0.3 · Provider abstraction**
-Build: `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering OpenAI, Anthropic, Groq, Ollama; retry-once-on-parse-failure; every call ledgered.
-Learn: the three structured-output mechanisms — OpenAI strict json_schema, Anthropic forced tool-use, Groq JSON mode — and where each is weaker. A genuine interview topic.
+Build: `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering Groq, Gemini, Cerebras, Ollama (**revised — see §2.4**); retry-once-on-parse-failure; every call ledgered.
+Learn: the four structured-output mechanisms — Groq JSON mode, Gemini `responseSchema`, Cerebras OpenAI-compatible `json_schema`, Ollama GBNF grammar — and where each is weaker. A genuine interview topic.
 Proof: the same schema round-trips through all four providers in one test run.
 
 **P0.4 · The conformance harness**
-Build: `spike/schema_conformance.py` — 20 calls x 4 schemas x 4 models; measures parse success, retry-to-success, enum conformance (invented class values), nesting fidelity on `list[Evidence]`.
+Build: `spike/schema_conformance.py` — 20 calls x 4 schemas x 4 models (the four dev-tier providers of P0.3, **not** SPEC §2.4's paid list — see §2.4 below); measures parse success, retry-to-success, enum conformance (invented class values), nesting fidelity on `list[Evidence]`.
 Learn: designing an evaluation for a component *before* depending on it — the instinct the whole project is about.
 Proof: runs end to end, writes raw results JSON.
 

@@ -18,6 +18,35 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-25 22:53 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Claude Code — stopped deliberately at a unit boundary so the human can clear context. The step is genuinely mid-flight, not abandoned.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering Groq, Gemini, Cerebras, Ollama (**revised — see §2.4**); retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** the same schema round-trips through all four providers in one test run.
+- **Verify command:** `source scripts/env.sh && uv run pytest tests/test_llm.py` (file does not exist yet — create it). `make check-keys` already exits 0; do not re-block on it.
+- **In scope:** `sentinel/common/llm.py` and `tests/test_llm.py`. Import the schemas from `agent/schemas.py` (P0.2, committed) — do **not** redefine or modify them; P0.3 is the transport, not the contract. Every call goes through `sentinel/common/ledger.py` with a real `node` (no default, on purpose). Adding `google-genai` to the `agent` dependency group in `pyproject.toml` is in scope; nothing else in that file is. Building the conformance harness itself is P0.4, a separate step and commit.
+- **Done so far:**
+  - **Provider list settled and recorded.** Groq, Gemini, Cerebras, Ollama — free and local per ADR-006, replacing the paid list SPEC §2.4 and the old P0.3 ladder line both named. Written up as a deviation in `GRANDPLAN.md` §2.4, which also carries the forward obligation it creates.
+  - **The seam** — `RawCompletion` (what an adapter returns: text + the provider's own token counts) and `StructuredResult[T]` (what the caller gets: parsed value + `attempts` + tokens + raw). Both frozen, slotted dataclasses. `parsed_first_try` is a property off `attempts == 1`. Lint clean; behaviour smoke-checked by hand (generic carries through, `FrozenInstanceError` on assignment).
+  - `uv sync --group agent` run — `openai 3.3.1`, `anthropic 1.0.0`, `groq 1.6.0`, `httpx 0.28.1`, `tenacity 9.1.4` installed.
+  - Notes written: `learning-log.md` and `interview-prep.md` both have P0.3 entries covering the Pydantic-vs-dataclass split, why the record is frozen, and where the retry counter lives instead.
+- **Not done:**
+  - **All four adapters.** Start with **Groq** — its JSON mode is the weakest enforcement of the four and it is the provider §2.4's decision gate is actually about, so a failure there should surface in the first ten minutes, not the last.
+  - `structured_call` itself: dispatch on a `"provider:model"` id, parse, **retry exactly once** feeding the validation error back, then ledger. The retry count must stay separable from the first attempt or P0.4 cannot report retry-to-success — this is the §2.4 gate's wording ("below ~95% **after one retry**"), not an implementation detail.
+  - `google-genai` is **not** in `pyproject.toml`'s `agent` group and is not installed. Gemini's adapter needs it. Cerebras needs no new dependency — its endpoint is OpenAI-compatible, so the installed `openai` client with a `base_url` override is the intended route. Ollama needs no SDK either: a plain `httpx` POST to `http://localhost:11434/api/chat` with `format` set to the JSON Schema.
+  - `tests/test_llm.py` round-tripping one schema through all four providers.
+- **Last error / blocker:** **Ollama is not installed** — no binary in `Program Files` or `LocalAppData`, nothing answering on `localhost:11434`. This blocks the *proof line* only, not the code: the other three providers are reachable now, and the Ollama adapter can be written against its documented API. A human needs to run `winget install Ollama.Ollama` and `ollama pull llama3.2:3b`. Until then, the four-provider test should **skip** Ollama with a loud reason and the step must **not** be called done. API keys are no longer a blocker — all seven are set.
+- **Next step:** Write the Groq adapter — one function returning `RawCompletion`, using the installed `groq` SDK, passing the emitted JSON Schema via `response_format`. Read `agent/schemas.py`'s module docstring first: it explains why `Hypothesis` is the only one of the four that emits a `$ref`/`$defs`, and why `additionalProperties: false` is present on all four. Those two facts are the likeliest causes of a provider rejecting the *schema* rather than failing the *completion*, and knowing them saves an hour of blaming the model.
+- **Working-pace note for whoever picks this up:** per `AGENTS.md` §0 this is being built **one unit at a time, explanation before code**, with the human responding between units. Unit 1 (the seam) is done and was explained before it was written. Do not batch the remaining four adapters into one delivery.
+- **Dirty files at checkpoint:**
+  - `M docs/GRANDPLAN.md`
+  - `M docs/STATUS.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `?? sentinel/common/llm.py`
+- **HEAD at checkpoint:** `082fca5` meta: add AGENTS.md Â§0 (working pace) and enrich P0.2's notes
+
 ## [2026-08-25 21:14 IST] P0.3 — Provider abstraction — BLOCKED
 
 - **Last tool:** Claude Code — stopped at a clean boundary after committing P0.2. P0.3 is **not started** and cannot start: it is the first step in the project that makes a real LLM call.
