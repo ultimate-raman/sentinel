@@ -1,26 +1,32 @@
-"""One structured-output call, over four providers that enforce schemas differently.
+"""One structured-output call, over the two APIs Sentinel uses.
 
 `structured_call(model_id, schema, system, user)` is the only way Sentinel talks
 to a language model. Everything above it -- triage, the four investigators,
 aggregation, grounding, the judge -- asks for a Pydantic schema back and does not
 know or care which vendor served it.
 
-**The four mechanisms, which are genuinely different (SPEC.md §2.4).** This is
-the reason Phase 0 exists as a measured spike rather than an assumption:
+**Two providers, and only two (ADR-007).** Gemini serves the entire main path,
+tiered Flash-Lite/Flash/Pro by node. Groq serves the judge and nothing else --
+present solely because SPEC §8.4 forbids the judge sharing a model family with
+the ranker, since a model grading its own output rates it favourably. Both were
+chosen because each has a free and a paid tier on one endpoint, so the move from
+development to a scored run is a billing change, not a change of vendor.
 
-    groq      JSON mode -- "respond in JSON", schema passed as a *hint*.
-              Enforcement is weakest here, and it is the provider the §2.4
-              decision gate is actually about.
-    gemini    `responseSchema` -- a restricted OpenAPI 3.0 dialect, not JSON
-              Schema. Several keywords are silently dropped in translation.
-    cerebras  OpenAI-compatible `json_schema` over an OpenAI-shaped endpoint.
-    ollama    `format` -- the schema is compiled to a GBNF grammar and enforced
-              during token sampling, so malformed JSON is not merely unlikely,
-              it is unreachable.
+An earlier design (ADR-006) spanned four providers with four different
+enforcement mechanisms. It was dropped because the only thing that bought was a
+measurement of how cheap models fail. Sentinel does **not** carry a
+per-provider schema-translation layer: where our emitted JSON Schema uses a
+keyword the Gemini API will not accept, the fix is to change the schema in
+`agent/schemas.py`, once.
 
-Sentinel develops entirely on these four (ADR-006): three free tiers and one
-local model. The paid frontier pair is reserved for the final scored run and is
-deliberately absent here.
+**Three failure modes, which must never be collapsed into one.** Only the last
+two are worth retrying -- resending an identical schema to the same endpoint
+fails identically, so retrying a schema rejection burns a call, adds latency,
+and pollutes the retry-to-success rate with attempts that never had a chance:
+
+    1. the API rejected the SCHEMA          -> a fact about us; fail fast
+    2. the model returned unparseable text  -> retry, feeding the error back
+    3. valid JSON that failed Pydantic      -> retry, feeding the error back
 
 **Why the return type is a wrapper and not just the parsed model.** SPEC §2.4's
 gate reads "below ~95% after one retry". That sentence is only measurable if a

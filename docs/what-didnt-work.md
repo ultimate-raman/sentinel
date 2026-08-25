@@ -214,3 +214,45 @@ that worked in one tool will work verbatim in the other.
 **The general lesson.** On a mixed Windows/Git-Bash box (ADR-002's whole reason for existing),
 "file not found" is not always a location problem — it can be a *dialect* problem, and the fix
 is a spelling change, not a search.
+
+---
+
+## Four providers, to avoid spending $15 — P0.3, 2026-08-25
+
+**What was tried.** ADR-006 split the project across provider boundaries to keep development
+free: Gemini + Groq + Cerebras + Ollama for all building and iteration, then OpenAI + Anthropic
+for the one final scored run. It was written carefully, argued through its own alternatives
+section, and accepted. It survived about a day.
+
+**Symptom.** It did not fail — it was *abandoned mid-implementation*, one unit into
+`sentinel/common/llm.py`, when the work it implied was written down plainly for the first time:
+four adapters, four different schema-enforcement mechanisms, and a conformance spike (P0.4,
+P0.5) whose entire deliverable was a table describing which cheap models mangle our schemas.
+
+**Diagnosis.** Two separate errors, and the second is the one worth remembering.
+
+The first: *characterising how cheap models fail is not a finding.* It is a well-known property
+of cheap models. The spike would have consumed a meaningful slice of the project to produce
+something no reviewer would credit — and all of it to avoid spending roughly $15.
+
+The second, and the real one: **two orthogonal things had been conflated.** Multi-provider had
+been justified partly on cost tiering — cheap model for triage, capable one for ranking. But
+tiering does not require multiple providers at all. Flash-Lite → Flash → Pro *inside one family*
+delivers the routing ablation identically. Once that justification was removed, exactly one
+requirement was left that genuinely forces a second provider: SPEC §8.4's family separation for
+the judge. That is methodology, not cost — and it sets the count at two, not four.
+
+A third assumption fell with them: that "free" and "paid" must mean different *vendors*. Both
+APIs now in use have a free and a paid tier on the same endpoint, so the switch is billing.
+
+**Resolution.** [ADR-007](decisions/ADR-007-one-api-per-role.md) supersedes ADR-006. Two
+providers: Gemini for the whole main path, Groq for the judge and nothing else. ADR-006 was
+marked superseded with its reasoning left **unedited** — two of its arguments survived (free
+tiers are rate-limited rather than priced; `run_tier` must be stamped on every record) and the
+record of why the rest was wrong is worth more than a tidy document.
+
+**The general lesson.** When a design commits you to building measurement apparatus, check what
+question the apparatus answers. "Which provider handles our schemas best?" is comparison
+shopping — it only has an answer if you build the thing that answers it. "Do our schemas work on
+the API we chose?" is answered by a ten-minute schema edit. Same subject, wildly different cost,
+and the wrong one had been sitting in an accepted ADR for a day without anyone noticing.

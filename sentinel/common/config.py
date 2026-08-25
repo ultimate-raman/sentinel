@@ -20,24 +20,23 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Sentinel runs in two tiers (ADR-006). Development, iteration and debugging all
-# happen on free tiers; paid frontier models are used only for the final scored
-# suite that produces the README numbers.
+# Sentinel uses exactly two providers (ADR-007), and the same two in every tier.
+# Gemini serves the entire main path, tiered Flash-Lite/Flash/Pro by node; Groq
+# serves the judge and nothing else.
 #
-# The ranker/judge family separation (SPEC §8.4) holds in BOTH tiers -- it is a
-# requirement about model *families*, not about price. In dev, Gemini ranks and
-# a Meta/open model judges; in final, the two paid frontier families do.
+# Two rather than one because of SPEC §8.4: the judge must not share a model
+# family with the ranker, or it grades its own output. That is a methodology
+# requirement, not a cost decision, and it is the ONLY reason there are two.
+#
+# Both were chosen because each offers a free and a paid tier on one endpoint,
+# so moving from development to a scored run is a billing change rather than a
+# change of vendor. There is therefore no separate "paid provider" set.
+REQUIRED_PROVIDERS: tuple[str, ...] = ("gemini", "groq")
 
-# Free, no card required. Needed from Phase 0 onward -- these gate development.
-DEV_PROVIDERS: tuple[str, ...] = ("groq", "gemini")
-
-# Paid. Needed ONLY for the final scored run. Their absence is not an error
-# during development and `make check-keys` does not fail on it.
-FINAL_PROVIDERS: tuple[str, ...] = ("openai", "anthropic")
-
-# Free extras: more headroom on the cheap tier, and a local escape hatch.
-# Absence is never an error.
-EXTRA_PROVIDERS: tuple[str, ...] = ("cerebras",)
+# Keys that may sit in `.env` from before ADR-007 but that nothing reads. Kept
+# in `provider_status()` so `make check-keys` can say "present, unused" rather
+# than staying silent about a credential the user thinks is doing something.
+UNUSED_PROVIDERS: tuple[str, ...] = ("cerebras", "openai", "anthropic")
 
 # Needed only at Phase 6. Absence is not an error.
 OPTIONAL_PROVIDERS: tuple[str, ...] = ("wandb", "huggingface")
@@ -54,15 +53,16 @@ class Settings(BaseSettings):
     )
 
     # --- Run tier ---------------------------------------------------------
-    # "dev" (default) routes every node to a free provider. "final" routes the
-    # ranker and judge to the paid frontier pair. Stamped onto every ledger line
-    # and every run record, so a dev number can never be quietly compared
-    # against a final one.
+    # Since ADR-007 this no longer selects providers -- both tiers use the same
+    # two APIs. It records which *billing* tier produced a record, and may
+    # select a larger model within the same family for the scored run. Still
+    # stamped onto every ledger line and run record, because free and paid runs
+    # can differ in model size and must never be silently averaged.
     run_tier: Literal["dev", "final"] = Field(
         default="dev", validation_alias=AliasChoices("SENTINEL_RUN_TIER")
     )
 
-    # --- Provider credentials: free tier (development) --------------------
+    # --- Provider credentials: the two Sentinel actually uses --------------
     groq_api_key: SecretStr | None = None
     google_api_key: SecretStr | None = Field(
         default=None,
@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     )
     cerebras_api_key: SecretStr | None = None
 
-    # --- Provider credentials: paid frontier (final scored run only) ------
+    # --- Unused since ADR-007. Read by nothing; reported, never required ---
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     wandb_api_key: SecretStr | None = None
@@ -124,19 +124,17 @@ class Settings(BaseSettings):
             "huggingface": self.huggingface_token is not None,
         }
 
-    def missing_dev(self) -> list[str]:
-        """Free-tier providers with no credential set. These gate development."""
-        status = self.provider_status()
-        return [p for p in DEV_PROVIDERS if not status[p]]
+    def missing_required(self) -> list[str]:
+        """Providers with no credential set. Any of these blocks everything.
 
-    def missing_final(self) -> list[str]:
-        """Paid providers with no credential set. Only blocks the final run."""
+        There is deliberately no `can_run_final()` companion. Since ADR-007 the
+        scored run uses these same two APIs with billing enabled, and whether an
+        account is on a paid tier is not visible from its key -- so a check for
+        it could only ever return a comforting guess. An honest absence beats a
+        reassuring lie about budget readiness.
+        """
         status = self.provider_status()
-        return [p for p in FINAL_PROVIDERS if not status[p]]
-
-    def can_run_final(self) -> bool:
-        """True when the paid frontier pair is available for a scored run."""
-        return not self.missing_final()
+        return [p for p in REQUIRED_PROVIDERS if not status[p]]
 
 
 _settings: Settings | None = None

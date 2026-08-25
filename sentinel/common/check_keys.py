@@ -1,12 +1,17 @@
 """`make check-keys` -- report credential presence without printing values.
 
-Sentinel runs in two tiers (ADR-006). This command reflects that: it fails only
-on a missing **free-tier** credential, because those are what gate day-to-day
-development. The paid frontier pair is reported as informational until you ask
-for it with `--final`, which is what the final scored suite runs.
+Sentinel needs exactly two credentials (ADR-007): Gemini for the whole main
+path, Groq for the judge. Either one missing blocks everything, so this command
+fails on either.
 
-    make check-keys          # can I develop?
-    make check-keys FINAL=1  # can I run the final scored suite?
+There is no `--final` mode any more. The scored run uses these same two APIs
+with billing enabled, and a key does not reveal whether its account is on a paid
+tier -- so a "can I run the final suite?" check could only return a guess
+dressed up as a fact. Keys left over from before ADR-007 are listed as unused
+rather than ignored, because a credential the user believes is doing something
+and is not is worth one line of output.
+
+    make check-keys
 """
 
 from __future__ import annotations
@@ -14,75 +19,72 @@ from __future__ import annotations
 import sys
 
 from sentinel.common.config import (
-    DEV_PROVIDERS,
-    EXTRA_PROVIDERS,
     OPTIONAL_PROVIDERS,
+    REQUIRED_PROVIDERS,
+    UNUSED_PROVIDERS,
     get_settings,
 )
 
 _GREEN = "\033[32m"
 _RED = "\033[31m"
-_YELLOW = "\033[33m"
 _DIM = "\033[2m"
 _BOLD = "\033[1m"
 _RESET = "\033[0m"
 
+_NOTES = {
+    "gemini": "aistudio.google.com — free tier; same API when billed",
+    "groq": "console.groq.com — free tier; same API when billed",
+    "cerebras": "unused since ADR-007",
+    "openai": "unused since ADR-007",
+    "anthropic": "unused since ADR-007",
+    "wandb": "not needed before Phase 6",
+    "huggingface": "not needed before Phase 6",
+}
 
-def _row(provider: str, present: bool, note: str, *, required: bool) -> None:
+
+def _row(provider: str, present: bool, *, required: bool) -> None:
     if present:
         mark = f"{_GREEN}set{_RESET}"
     elif required:
         mark = f"{_RED}MISSING{_RESET}"
     else:
         mark = f"{_DIM}unset{_RESET}"
-    print(f"  {provider:<12} {mark:<20} {_DIM}{note}{_RESET}")
+    print(f"  {provider:<12} {mark:<20} {_DIM}{_NOTES[provider]}{_RESET}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    want_final = "--final" in (argv if argv is not None else sys.argv[1:])
     settings = get_settings()
     status = settings.provider_status()
 
-    print(f"{_BOLD}Free tier{_RESET} — required for development")
-    _row("groq", status["groq"], "console.groq.com — no card", required=True)
-    _row("gemini", status["gemini"], "aistudio.google.com — no card", required=True)
+    print(f"{_BOLD}Required{_RESET} — Gemini runs the main path, Groq judges (§8.4)")
+    for p in REQUIRED_PROVIDERS:
+        _row(p, status[p], required=True)
 
-    print(f"\n{_BOLD}Free extras{_RESET} — optional headroom")
-    for p in EXTRA_PROVIDERS:
-        _row(p, status[p], "cloud.cerebras.ai — no card", required=False)
-
-    print(f"\n{_BOLD}Paid frontier{_RESET} — final scored run only")
-    _row("openai", status["openai"], "platform.openai.com", required=want_final)
-    _row("anthropic", status["anthropic"], "console.anthropic.com", required=want_final)
+    print(f"\n{_BOLD}Not used{_RESET} — present keys are ignored")
+    for p in UNUSED_PROVIDERS:
+        _row(p, status[p], required=False)
 
     print(f"\n{_BOLD}Phase 6{_RESET} — optional")
     for p in OPTIONAL_PROVIDERS:
-        _row(p, status[p], "not needed before Phase 6", required=False)
+        _row(p, status[p], required=False)
 
-    missing_dev = settings.missing_dev()
-    missing_final = settings.missing_final()
+    missing = settings.missing_required()
 
     print()
-    if missing_dev:
+    if missing:
         print(
-            f"{_RED}Cannot develop:{_RESET} {', '.join(missing_dev)} unset "
-            f"({len(DEV_PROVIDERS)} free providers are required)."
+            f"{_RED}Blocked:{_RESET} {', '.join(missing)} unset "
+            f"(both of {', '.join(REQUIRED_PROVIDERS)} are required)."
         )
         print("Copy .env.example to .env and fill it in. .env is gitignored.")
         return 1
 
-    print(f"{_GREEN}Development ready.{_RESET} run_tier={settings.run_tier}")
-
-    if want_final and missing_final:
-        print(f"{_RED}Cannot run the final scored suite:{_RESET} {', '.join(missing_final)} unset.")
-        return 1
-    if missing_final:
+    print(f"{_GREEN}Ready.{_RESET} run_tier={settings.run_tier}")
+    if settings.run_tier == "dev":
         print(
-            f"{_YELLOW}Final scored run not yet possible{_RESET} "
-            f"({', '.join(missing_final)} unset) — expected during development."
+            f"{_DIM}Free tier unless billing is enabled on the accounts themselves — "
+            f"which this cannot see. Set SENTINEL_RUN_TIER=final for a scored run.{_RESET}"
         )
-    else:
-        print(f"{_GREEN}Final scored run available.{_RESET}")
     return 0
 
 

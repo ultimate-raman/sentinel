@@ -61,20 +61,23 @@ def test_provider_status_reports_presence_not_values() -> None:
     }
 
 
-def test_dev_tier_needs_only_the_free_providers() -> None:
-    """A developer with no paid account must not be blocked (ADR-006)."""
+def test_the_two_required_providers_are_enough() -> None:
+    """Gemini and Groq alone unblock everything, in both tiers (ADR-007).
+
+    The paid keys are deliberately absent here: since ADR-007 the scored run is
+    these same two APIs with billing enabled, so a missing OpenAI key must not
+    block anything.
+    """
     s = Settings(groq_api_key=_FAKE, google_api_key=_FAKE, _env_file=None)
-    assert s.missing_dev() == []
-    assert s.missing_final() == ["openai", "anthropic"]
-    assert s.can_run_final() is False
+    assert s.missing_required() == []
 
 
-def test_final_tier_needs_both_frontier_families() -> None:
-    """One paid provider is not enough: the judge must not share the ranker's
-    family, so a single frontier key cannot produce a defensible score."""
-    s = Settings(groq_api_key=_FAKE, google_api_key=_FAKE, openai_api_key=_FAKE, _env_file=None)
-    assert s.can_run_final() is False
-    assert s.missing_final() == ["anthropic"]
+def test_either_missing_provider_blocks() -> None:
+    """Groq is not optional headroom -- it is the judge, and SPEC §8.4 forbids
+    the judge sharing a family with the ranker. Without it there is no
+    defensible score, so a Gemini-only setup is blocked, not degraded."""
+    assert Settings(google_api_key=_FAKE, _env_file=None).missing_required() == ["groq"]
+    assert Settings(groq_api_key=_FAKE, _env_file=None).missing_required() == ["gemini"]
 
 
 def test_run_tier_defaults_to_dev() -> None:

@@ -51,8 +51,8 @@ verify: ## Run every gate: tests, lint, and all drift checks. Use before handing
 	@echo "-- handoff"      && python scripts/checkpoint.py --verify
 	@echo "" && echo "All gates passed."
 
-check-keys: ## Key presence by tier (never prints values). FINAL=1 to require paid
-	@uv run python -m sentinel.common.check_keys $(if $(FINAL),--final,)
+check-keys: ## Credential presence (never prints values)
+	@uv run python -m sentinel.common.check_keys
 
 test: ## Run the Python test suite
 	@uv run pytest

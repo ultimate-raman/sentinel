@@ -70,9 +70,6 @@ session end once Phase 4 begins.
 
 ## 2. Deliberate deviations from the spec
 
-*Append a subsection here whenever the build departs from `SPEC.md`. The spec is never edited
-to match reality (AGENTS.md §2) — this section is where reality is recorded instead.*
-
 ### 2.1 A thin eval harness lands in Phase 2.5, not Phase 5
 
 The spec builds the agent (Phase 4) before the harness (Phase 5), and then §16 Q19 confesses that as the top regret:
@@ -117,42 +114,6 @@ the thing most likely to separate providers, which is exactly what a gate should
 
 **If the spec's own field list ever surfaces**, reconcile against `agent/schemas.py` and re-run
 P0.4 rather than assuming the numbers carry over.
-
-### 2.4 The conformance spike runs on the four dev-tier providers, not the spec's paid four (P0.3, 2026-08-25)
-
-SPEC §2.4 sizes the spike against *"Groq Llama 3.3 70B, GPT-4o-mini, Claude Haiku, chosen
-frontier"*, and this ladder's own P0.3 line said `OpenAI, Anthropic, Groq, Ollama`. Both were
-written **before ADR-006**, which established the two-tier provider strategy: free and local
-for all development, the paid frontier pair reserved for the single final scored run.
-
-**What was done.** P0.3 and P0.4 now cover **Groq, Gemini, Cerebras, Ollama**. Two changes from
-the old list — the paid pair is out, and **Gemini is in**.
-
-**Why.** Three reasons, in order of weight:
-
-1. **The old list contradicted ADR-006.** The spike is development work. Buying tokens to
-   measure it is exactly the spend ADR-006 decided against, and the decision was reaffirmed at
-   the moment P0.3 started, with the paid keys sitting available and unused.
-2. **Gemini was missing from a table it has to appear in.** ADR-006 makes Gemini the dev-tier
-   frontier A — hypothesis ranker and remediation planner, the most-called capable model in the
-   project. Conformance-testing every provider *except* the one the graph leans on hardest
-   would have produced a table that could not inform ADR-001's routing decision.
-3. **The four free providers are the better experiment,** which ADR-006 already argued. They
-   are four genuinely different enforcement mechanisms — Groq JSON mode (a hint), Gemini
-   `responseSchema` (a restricted OpenAPI dialect, lossy in translation), Cerebras
-   OpenAI-compatible `json_schema`, and Ollama's GBNF grammar (enforced during sampling, so
-   malformed JSON is unreachable rather than unlikely). The old list spent two of its four
-   slots on strict-decoding implementations that were going to agree with each other.
-
-**What this does not change.** The §2.4 decision gate is untouched: Groq's `TriageResult`
-conformance below ~95% after one retry still forces either a flattened schema or a different
-triage model. Groq is in both lists, and it is the provider the gate is about.
-
-**Consequence to carry forward.** The paid pair's conformance is now *unmeasured*. That is
-acceptable because in `final` tier they serve only two nodes (ranker and judge), but it means
-**the first `final`-tier run must not be the scored one** — a smoke run on those two models has
-to confirm they parse the schemas before results depend on it. Recorded here so that step is
-not discovered late.
 
 ---
 
@@ -246,32 +207,32 @@ Learn: Pydantic v2 validation; Literal vs Enum in emitted JSON Schema — they s
 Proof: `model_json_schema()` prints for each; a deliberately invalid instance raises ValidationError.
 
 **P0.3 · Provider abstraction**
-Build: `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering Groq, Gemini, Cerebras, Ollama (**revised — see §2.4**); retry-once-on-parse-failure; every call ledgered.
-Learn: the four structured-output mechanisms — Groq JSON mode, Gemini `responseSchema`, Cerebras OpenAI-compatible `json_schema`, Ollama GBNF grammar — and where each is weaker. A genuine interview topic.
-Proof: the same schema round-trips through all four providers in one test run.
+Build: `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+Learn: what a provider seam is for — an adapter returns raw text plus token counts and nothing else, so parse, retry and ledger are written once instead of per provider. Also the three failure modes that must not be collapsed: the API rejected the *schema*, the model returned unparseable text, or it returned valid JSON that failed Pydantic. Only the last two deserve a retry.
+Proof: all four schemas round-trip through both providers in one test run.
 
 **P0.4 · The conformance harness**
-Build: `spike/schema_conformance.py` — 20 calls x 4 schemas x 4 models (the four dev-tier providers of P0.3, **not** SPEC §2.4's paid list — see §2.4 below); measures parse success, retry-to-success, enum conformance (invented class values), nesting fidelity on `list[Evidence]`.
-Learn: designing an evaluation for a component *before* depending on it — the instinct the whole project is about.
+Build: `spike/schema_conformance.py` — a smoke round-trip of 4 schemas x both providers, then ~20 calls on whichever schema/tier pair looks weakest; measures parse success, retry-to-success, enum conformance (invented class values), nesting fidelity on `list[Evidence]`.
+Learn: designing an evaluation for a component *before* depending on it — the instinct the whole project is about. Note what this step is **not**: a comparison shopping exercise. With one API on the main path, a rejected keyword is fixed by changing the schema once (ADR-007), never by a per-provider translation layer.
 Proof: runs end to end, writes raw results JSON.
 
 **P0.5 · Run and record**
-Build: `docs/results/phase0-conformance.md` with the table; `make spike-schemas` wired.
+Build: `docs/results/phase0-conformance.md` with the table; `make spike-schemas` wired. If a schema needed changing to satisfy the Gemini API, record which keyword and why — that is the real finding of this phase.
 Learn: reading a conformance table — a model that parses at 100% but invents enum values is worse than one that fails loudly.
-Proof: table committed; spend recorded from costs.jsonl (expect under $2).
+Proof: table committed; spend recorded from costs.jsonl (expect ~$0 on the free tier).
 
 **P0.6 · ADR-001 model routing**
 Build: the section-10 routing table justified by P0.5 data; `agent/routing.py`, config-driven (node to model_id), never hardcoded at call sites.
-Learn: cost/capability tiering as a design axis. The decision gate: if Groq TriageResult conformance is under 95% after one retry, flatten the schema or move triage to a mid-tier model **and re-cost the table**.
+Learn: cost/capability tiering as a design axis — and that it happens *within* one model family (Flash-Lite → Flash → Pro), not across vendors. The decision gate: if TriageResult conformance is under 95% after one retry, flatten the schema or move triage up a tier **and re-cost the table**.
 Proof: ADR-001 committed with real numbers; routing resolves a model for every planned graph node.
 
 **P0.7 · ADR-004 judge separation**
-Build: ranker = frontier A, judge = frontier B, with the self-preference rationale written out.
-Learn: LLM-as-judge self-preference bias; why the *primary* accuracy metric deliberately uses no LLM at all.
+Build: ranker = Gemini (Google family), judge = Groq (Llama family), with the self-preference rationale written out.
+Learn: LLM-as-judge self-preference bias; why the *primary* accuracy metric deliberately uses no LLM at all. This requirement is the **only** reason Sentinel uses two providers rather than one (ADR-007) — worth being able to say plainly.
 Proof: ADR-004 committed; routing config raises if judge family equals ranker family.
 
 **P0.8 · Learning checkpoint**
-Build: a learning-log entry explaining, from memory, how each provider enforces schemas and which failure modes each exhibits.
+Build: a learning-log entry explaining, from memory, how the Gemini API enforces schemas, which of our schema keywords it does not accept, and the three failure modes P0.3 keeps separate.
 Proof: written without looking it up. Tag `v0.1-spike`.
 
 ---

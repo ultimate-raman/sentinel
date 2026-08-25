@@ -110,11 +110,12 @@ def _append(call: CallRecord, latency_ms: float, path: Path) -> None:
 
     line = {
         "ts": datetime.now(UTC).isoformat(),
-        # Which tier produced this call (ADR-006). Sentinel develops on free
-        # providers and runs the final scored suite on paid frontier models, so
-        # a ledger without this field would silently average two different
-        # systems together -- and so would any accuracy number derived from the
-        # same runs. Never compare across tiers without splitting on it.
+        # Which billing tier produced this call (ADR-007). Both tiers use the
+        # same two APIs, but the free tier may run smaller models and different
+        # rate limits, so a ledger without this field could silently average two
+        # different configurations together -- and so would any accuracy number
+        # derived from the same runs. Never compare across tiers without
+        # splitting on it.
         "run_tier": get_settings().run_tier,
         "provider": call.provider,
         "model": call.model,

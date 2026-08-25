@@ -1,8 +1,21 @@
 # ADR-006: Develop on free providers, pay only for the final scored run
 
-**Status:** accepted
-**Date:** 2026-08-25
+**Status:** superseded by [ADR-007](ADR-007-one-api-per-role.md)
+**Date:** 2026-08-25 (superseded the same day, at P0.3)
 **Step:** F0 / pre-P0.3
+
+> **Superseded.** The two-tier split below is no longer how Sentinel works. It divided the
+> project across *provider* boundaries -- free vendors in dev, paid vendors for the scored
+> run -- which committed us to four schema-enforcement mechanisms and a conformance spike
+> whose only output was a description of how cheap models fail. ADR-007 replaces it with one
+> API per role, each having both a free and a paid tier, so the switch is billing rather than
+> a change of vendor.
+>
+> **The reasoning below is kept unedited on purpose.** Two things in it survived and are worth
+> finding here: the observation that free tiers are rate-limited rather than priced, and the
+> argument that `run_tier` must be stamped on every record so two configurations can never be
+> silently averaged. Both carry forward into ADR-007. What did not survive is the assumption
+> that "free" and "paid" must mean different providers.
 
 ## Context
 

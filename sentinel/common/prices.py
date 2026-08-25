@@ -37,9 +37,18 @@ class Price:
 _ANTHROPIC = f"anthropic pricing, cached {SOURCE_DATE}"
 _OPENAI = f"developers.openai.com/api/docs/pricing, fetched {SOURCE_DATE}"
 _GROQ = f"groq.com published rates, fetched {SOURCE_DATE}"
+_GEMINI = f"ai.google.dev/pricing, TO BE VERIFIED at P0.5 -- placeholder {SOURCE_DATE}"
 # Free tiers are rate-limited, not metered. They are $0 *while within quota* --
 # re-verify at P0.5 and on every ADR-001 revision; these terms change monthly.
 _FREE_TIER = f"free tier, within quota, verified {SOURCE_DATE}"
+
+# ADR-007: Sentinel uses two APIs, each with a free and a paid tier on the same
+# endpoint. That makes the price of a call depend on the *account's* billing
+# state, which no code here can observe -- so a model appears twice, once under
+# `<provider>:<model>` at paid rates and once under `<provider>-free:<model>` at
+# $0. `SENTINEL_RUN_TIER` on every ledger line is what says which was in force.
+# Pricing the free tier as $0 is honest ONLY while inside quota; outside it the
+# same call bills at the paid rate, which is why P0.5 re-verifies both columns.
 
 # Keyed "provider:model". Only models Sentinel might actually call are listed;
 # add a row before using a model, not after.
@@ -66,16 +75,23 @@ PRICES: dict[str, Price] = {
     "groq:llama-3.3-70b-versatile": Price(0.59, 0.79, _GROQ),
     "groq:llama-4-scout": Price(0.11, 0.34, _GROQ),
     "groq:llama-4-maverick": Price(0.50, 0.77, _GROQ),
-    # --- Free tiers (ADR-006) ---------------------------------------------
+    # --- Gemini: the whole main path (ADR-007) ----------------------------
+    # PLACEHOLDER RATES. These are not quoted from the pricing page yet and must
+    # be replaced at P0.5 before any cost figure is published. They are present
+    # rather than absent so the ceiling has something to enforce against; a
+    # wrong-but-flagged number is recoverable, a silent hole is not.
+    "gemini:gemini-2.5-pro": Price(1.25, 10.00, _GEMINI),
+    "gemini:gemini-2.5-flash": Price(0.30, 2.50, _GEMINI),
+    "gemini:gemini-2.5-flash-lite": Price(0.10, 0.40, _GEMINI),
+    # --- Free tiers ---------------------------------------------------------
     # Priced at zero DELIBERATELY and by name, never by falling through to the
     # unknown-model path. A $0 entry here means "this call really is free";
     # price_source UNKNOWN means "nobody has checked". Those must stay
     # distinguishable, or the ceiling stops meaning anything.
-    "gemini:gemini-2.5-pro": Price(0.0, 0.0, _FREE_TIER),
-    "gemini:gemini-2.5-flash": Price(0.0, 0.0, _FREE_TIER),
-    "gemini:gemini-2.5-flash-lite": Price(0.0, 0.0, _FREE_TIER),
+    "gemini-free:*": Price(0.0, 0.0, _FREE_TIER),
+    "groq-free:*": Price(0.0, 0.0, _FREE_TIER),
+    # --- Not used since ADR-007. Kept so an old ledger line still prices ----
     "cerebras:*": Price(0.0, 0.0, _FREE_TIER),
-    # --- Local: free, but still ledgered so latency and token counts exist -
     "ollama:*": Price(0.0, 0.0, "local inference, no marginal cost"),
 }
 

@@ -82,4 +82,4 @@ namespace portions in the import system's resolution order.
 
 Development runs entirely on free tiers; the paid frontier pair is used only for the final
 scored suite. `SENTINEL_RUN_TIER=dev|final` selects, and is stamped on every ledger line.
-Full reasoning in [ADR-006](decisions/ADR-006-two-tier-provider-strategy.md).
+Full reasoning in [ADR-007](decisions/ADR-007-one-api-per-role.md), which supersedes ADR-006.

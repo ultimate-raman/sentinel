@@ -117,8 +117,8 @@ if two agents will write simultaneously, which you almost never do.
 
 | File | Question it answers | Who writes it |
 |---|---|---|
-| `docs/SPEC.md` | What are we building, and why that way? | **Read-only.** The source document |
-| `docs/GRANDPLAN.md` | In what order, in one-sitting steps? | Rarely — only to record a deviation |
+| `docs/SPEC.md` | What are we building, and why that way? | The source document. Edited in place when direction changes, always citing an ADR |
+| `docs/GRANDPLAN.md` | In what order, in one-sitting steps? | When the ladder itself changes |
 | `docs/STATUS.md` | Where am I *right now*, at step level? | Every session end |
 | `docs/agent-handoff.md` | What was happening *inside* the step in progress? | `make checkpoint`, append-only |
 | `PROGRESS.md` | Which of the 117 steps are done? | **Generated** from git by `make checkpoint` |
@@ -126,14 +126,23 @@ if two agents will write simultaneously, which you almost never do.
 | `docs/what-didnt-work.md` | What did I try that failed, and why? | **The day it fails.** Never reconstructed |
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
 | `docs/interview-prep.md` | What do I *say* when asked how this was built? | When a lesson lands. **Spoken answers, ~30s each** |
+| `docs/structured-outputs.md` | How is a model actually *forced* to emit a shape? | Reference. Read before touching a provider adapter |
 | `docs/decisions/ADR-*.md` | Why is this choice the way it is? | At every irreversible choice |
 | `costs.jsonl` | What has this cost? | Automatically, by `sentinel/common/ledger.py` |
 | `AGENTS.md` | How do I work in this repo? | **Here — the only authored one.** `CLAUDE.md` is generated |
 
-**`SPEC.md` is authoritative and is not edited to match reality.** Where the build departs
-from it, the departure is recorded in `GRANDPLAN.md` §2 and, if it changes an interview
-answer, called out in `interview-defense.md`. There is currently one such deviation: the
-thin eval harness moves to Phase 2.5, which overrides the spec's own Q19.
+**`SPEC.md` is authoritative and is kept true.** When the build's direction changes, edit the
+spec so it says the true thing, and cite the ADR that forced the change at the point of the
+edit. Do not leave the spec wrong and describe the difference somewhere else — that produces
+two documents to reconcile, and the second one goes stale. `git log docs/SPEC.md` is the record
+of what changed; the ADR is the record of why.
+
+**The reasoning must exist in an ADR before the spec is edited.** A spec edit with no ADR
+behind it is indistinguishable from drift. If a change also invalidates an interview answer,
+say so in `interview-defense.md`.
+
+One departure predates this policy and still lives in `GRANDPLAN.md` §2: the thin eval harness
+moves to Phase 2.5, overriding the spec's own Q19.
 
 ## 3. Session end — the writing, beyond the three commands
 
@@ -188,8 +197,9 @@ A session that ends without 1–3 has lost state. Do not skip them because the w
   cannot see.
 - **Never rewrite this file to get unstuck.** If `AGENTS.md` seems wrong, say so and stop.
   An agent editing its own instructions mid-task poisons every tool that comes after it.
-- **Never change `SPEC.md`.** It is the read-only source; deviations are recorded in
-  `GRANDPLAN.md` §2.
+- **Never change `SPEC.md` casually.** It may be edited, but only to record a decision that an
+  ADR already justifies, and the edit cites that ADR inline. Never edit it to make a passing
+  inconvenience go away.
 - **Never push, merge to `main`, or force-push without an explicit human yes.** Anything
   that leaves the machine needs a yes -- and per §0 so does the commit itself.
 - **Never change a database migration, an auth path, or a public API shape** without an

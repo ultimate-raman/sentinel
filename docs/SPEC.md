@@ -1,10 +1,16 @@
 # Project Sentinel — Agentic Incident Response for Microservices
 
-> **Provenance.** This is the original build specification, saved verbatim on 2026-08-25.
-> It is the **source document**: `docs/GRANDPLAN.md` derives its step ladder from this
-> spec, and `docs/interview-defense.md` tracks §16. Where the plan deviates from the
-> spec, the deviation is stated explicitly in GRANDPLAN §2 — the spec is not edited to
-> match. Treat this file as read-only history.
+> **Provenance.** Originally the build specification as written on 2026-08-25, and still the
+> **source document**: `docs/GRANDPLAN.md` derives its step ladder from it, and
+> `docs/interview-defense.md` tracks §16.
+>
+> **It is a living document, edited in place when the build's direction changes.** The earlier
+> policy — freeze the spec, record every departure in a GRANDPLAN §2 ledger — was dropped
+> because it produced a second document to read alongside this one. `git log docs/SPEC.md` is
+> the audit trail, and it is a better one than a hand-maintained section: it cannot go stale.
+>
+> Every substantive edit cites the ADR that forced it, inline, at the point of the change.
+> The reasoning always lives in the ADR, never only in a diff.
 
 **An AI system that investigates production incidents the way a senior SRE does — with a reproducible failure lab and a rigorous evaluation harness to prove it works.**
 
@@ -34,7 +40,9 @@ A local Kubernetes cluster runs a deliberately fragile 4-service microservice pl
 
 ### 0.4 Constraints
 
-- Runs entirely locally. No paid vendor accounts required.
+- The platform under test runs entirely locally. LLM inference is hosted, on APIs that have a
+  free tier -- development stays inside it, and enabling billing raises limits without changing
+  code (ADR-007).
 - Total LLM spend target: under $50.
 - ~7 weekends plus a half-day spike. Phases are ordered so stopping early still yields something shippable.
 
@@ -107,9 +115,8 @@ LangGraph                 orchestration, state, checkpointing, HITL interrupts
 LangChain core            model bindings, tool decorator
 FastMCP                   6 MCP servers
 Pydantic                  structured outputs, fault manifest schema
-OpenAI / Anthropic APIs   frontier tier — one for ranking, the other for judging
-Groq                      cheap/fast tier for triage; batch mode for generation
-Ollama                    local inference option (Qwen 2.5 7B)
+Gemini (Google AI Studio) the whole main path — tiered Flash-Lite / Flash / Pro by node
+Groq                      the judge, and only the judge — a different family (§8.4)
 ```
 
 **RAG and ML**
@@ -184,16 +191,17 @@ Comfortable on 32 GB RAM; a `lite` profile (2 services, no Loki) exists for 16 G
 
 | Purpose | Service | Cost |
 |---|---|---|
-| Fast/cheap LLM + batch generation | Groq free tier | $0 |
-| Frontier tier A (ranking) | OpenAI or Anthropic | ~$20 |
-| Frontier tier B (judging — must differ from A) | the other one | ~$10 |
-| Local inference | Ollama | $0 |
+| Whole main path — triage, investigators, ranking, planning | Gemini, Google AI Studio | $0 free tier; paid tier is the same API |
+| Judging — must be a different family from the ranker | Groq | $0 free tier; paid tier is the same API |
 | Fine-tune GPU | Google Colab free T4 | $0–10 |
 | Experiment tracking | Weights & Biases free | $0 |
 | Vector store | Qdrant in Docker | $0 |
 | Serverless deploy | Modal free tier | $0 |
 
-Two frontier providers is not optional — see §8.4.
+Two providers is not optional — see §8.4. **Two is also the maximum.** Cheap-vs-capable tiering
+happens *within* Gemini, not across vendors; the second provider exists solely so the judge does
+not share a family with the ranker. Both were chosen because each offers a free and a paid tier
+on one endpoint, so the dev-to-final switch is billing rather than a change of vendor (ADR-007).
 
 ### 2.3 Local-vs-production substitutions
 
@@ -209,7 +217,9 @@ kind matters specifically: `reason: OOMKilled`, `exitCode: 137`, CFS throttle me
 
 ### 2.4 Phase 0 — Provider schema spike (half day, do this first)
 
-The routing design in §10 assumes Groq can reliably emit your Pydantic schemas. Groq's structured-output support varies by model and is thinner than OpenAI's. **Verify before the design is baked into the graph.**
+The routing design in §10 assumes the Gemini API can reliably emit your Pydantic schemas. Its
+`responseSchema` is a restricted OpenAPI dialect rather than full JSON Schema, so some keywords
+our models emit may not survive translation. **Verify before the design is baked into the graph.**
 
 ```
 spike/schema_conformance.py
@@ -217,10 +227,20 @@ spike/schema_conformance.py
 
 For each of `TriageResult`, `Evidence`, `Hypothesis`, `Remediation`:
 
-- 20 calls per provider (Groq Llama 3.3 70B, GPT-4o-mini, Claude Haiku, chosen frontier)
-- Measure: parse success rate, retry-to-success rate, enum conformance (does it invent `root_cause_class` values outside the taxonomy?), nesting fidelity on `list[Evidence]`
+- A smoke round-trip of each schema through both providers (Gemini for the main path, Groq for
+  the judge), then ~20 calls on whichever schema/model pair looks weakest
+- Measure: parse success rate, retry-to-success rate, enum conformance (does it invent
+  `root_cause_class` values outside the taxonomy?), nesting fidelity on `list[Evidence]`
+- **Distinguish three outcomes, never collapse them:** the API *rejected the schema* (a fact
+  about our schema), the model returned unparseable text, or it returned valid JSON that failed
+  Pydantic. Only the last two are worth a retry
+- **The fix for a rejected keyword is to change the schema, once** -- not to build a
+  per-provider translation layer. With one API on the main path there is nothing to translate
+  between (ADR-007)
 
-**Decision gate:** if Groq's conformance on `TriageResult` is below ~95% after one retry, either simplify the triage schema to flat enums, or move triage to a mid-tier OpenAI-compatible model and re-cost the routing table. Record in `docs/decisions/ADR-001-model-routing.md`.
+**Decision gate:** if conformance on `TriageResult` is below ~95% after one retry, either simplify
+the triage schema to flat enums, or move triage up a tier within the same family (Flash-Lite →
+Flash) and re-cost the routing table. Record in `docs/decisions/ADR-001-model-routing.md`.
 
 Enum conformance doubles as a hallucination metric — a model inventing `root_cause_class` values outside the closed taxonomy is fabricating, and §8.5 tracks the rate.
 
@@ -1242,15 +1262,17 @@ Config-driven (`agent/routing.py`). **Validated by the Phase 0 spike** — do no
 | Node | Tier | Rationale |
 |---|---|---|
 | Guardrail | small/local | Classification, no reasoning |
-| Triage | Groq Llama 3.3 70B *(pending Phase 0)* | Fast, cheap, mostly classification |
-| Investigators | mid-tier (GPT-4o-mini / Haiku) | Tool use, moderate reasoning |
+| Triage | Gemini Flash-Lite *(pending Phase 0)* | Fast, cheap, mostly classification |
+| Investigators | Gemini Flash | Tool use, moderate reasoning |
 | Aggregator | mid-tier | Merging and dedup |
 | Grounding validator | small/local | Deterministic checks + light LLM |
-| Hypothesis ranker | frontier A | The hard reasoning step |
-| Remediation planner | frontier A | Correctness matters most |
-| LLM judge (eval only) | **frontier B** | Must differ from ranker — §8.4 |
+| Hypothesis ranker | Gemini Pro | The hard reasoning step |
+| Remediation planner | Gemini Pro | Correctness matters most |
+| LLM judge (eval only) | **Groq (Llama)** | Must differ from ranker's family — §8.4 |
 
-Measure the frontier: all-frontier, all-mid, tiered, all-cheap. Target: *~60% cost reduction for a small accuracy loss.* Record per-provider schema conformance alongside — if tiering costs 2% parse failures, that belongs in the trade-off table.
+Measure the frontier: all-Pro, all-Flash, tiered, all-Flash-Lite. Target: *~60% cost reduction for
+a small accuracy loss.* Record schema conformance per *tier* alongside — if tiering costs 2% parse
+failures, that belongs in the trade-off table.
 
 ---
 
