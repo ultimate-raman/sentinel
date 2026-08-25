@@ -4,7 +4,9 @@ Reference note, not a log entry. Explains the *mechanism* behind `AGENTS.md` §1
 harnesses with zero shared memory stay in sync on this repo, and — the part that's easy to get
 wrong — which pieces of that are actually enforced versus merely written down. Read once for
 onboarding; `AGENTS.md` and `docs/environment.md` are authoritative if this ever disagrees with
-them.
+them. A visual companion with flowcharts covering the same material is at
+`docs/session-contract.html` — open it directly in a browser (needs internet on first load, for
+the fonts and the diagram renderer).
 
 **The one-liner:** chat is disposable, the repo is the memory — and only *some* of the repo's
 rules are backed by a script. The rest work because whoever is reading them chooses to comply.
