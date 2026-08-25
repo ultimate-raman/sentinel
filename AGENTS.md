@@ -127,6 +127,7 @@ if two agents will write simultaneously, which you almost never do.
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
 | `docs/interview-prep.md` | What do I *say* when asked how this was built? | When a lesson lands. **Spoken answers, ~30s each** |
 | `docs/structured-outputs.md` | How is a model actually *forced* to emit a shape? | Reference. Read before touching a provider adapter |
+| `docs/session-contract.md` | How does this repo actually get its coordination rules followed? | Reference. Read once, for onboarding |
 | `docs/decisions/ADR-*.md` | Why is this choice the way it is? | At every irreversible choice |
 | `costs.jsonl` | What has this cost? | Automatically, by `sentinel/common/ledger.py` |
 | `AGENTS.md` | How do I work in this repo? | **Here — the only authored one.** `CLAUDE.md` is generated |

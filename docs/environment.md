@@ -63,6 +63,36 @@ A note on `platform/`: it shadows a stdlib module name, and is safe because it h
 `__init__.py`. It is only a namespace-package portion, and regular modules always beat
 namespace portions in the import system's resolution order.
 
+## Session commands
+
+`AGENTS.md` §1 covers *when* to run these three; this is *what each one actually touches*.
+
+| Command | Reads | Writes | Blocks on |
+|---|---|---|---|
+| `make status` | git log + `docs/agent-handoff.md` + `docs/GRANDPLAN.md`, live | nothing | never |
+| `make checkpoint STEP=<id>` | that step's Build/Proof from `docs/GRANDPLAN.md` | appends a block to `docs/agent-handoff.md` | never — scaffolds, does not verify |
+| `make checkpoint` (no STEP) | the latest OPEN/BLOCKED block | refreshes `PROGRESS.md` if stale | any field in the block still reads `TODO` |
+| `make progress` | git log | regenerates `PROGRESS.md` | never |
+| `make verify` | — | — | any test, lint, format, or drift check |
+
+`make status` never writes anything — it derives "which steps are done" straight from commit
+subjects (`scripts/progress.py`), the same computation that produces `PROGRESS.md`, so the two
+can't disagree. `PROGRESS.md` on disk is only a cached copy of that computation, refreshed by
+`make progress` or by `make checkpoint`'s verify path.
+
+**Direction of the handoff block matters.** It is written by the session that is *stopping* —
+`make checkpoint --verify` blocks that session from reporting success while any field still reads
+`TODO`. The session that starts next only *reads* it; nothing technically forces that session to
+finish it before starting something else, which is why AGENTS.md states that half as a rule
+rather than a second hook.
+
+**Commit subjects gate all of the above.** `scripts/check_commit_msg.py`, run by the
+`commit-msg` hook, accepts four shapes: a real step ID (`P0.3:`), `wip:` plus anything, `ADR-NNN:`,
+or a housekeeping prefix (`docs:`, `chore:`, `test:`, `fix:`, `refactor:`, `meta:`). Only the
+first shape ticks a step in `PROGRESS.md` — `wip:` and `ADR-NNN:` are accepted by the hook but
+match nothing in `scripts/progress.py`'s step-detection regex, so they tick nothing. That is
+deliberate: neither one is a finished step.
+
 ## Guardrails
 
 `pre-commit` runs on every commit:
