@@ -99,6 +99,131 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 >
 > The reason that matters isn't tidiness, it's measurement. I'm running a conformance spike to compare how well four providers hold a schema. If each adapter had its own retry rule and its own parse logic, the differences in the results table would partly be *my* inconsistencies rather than theirs. Keeping the adapters dumb is what makes the comparison mean something.
 
-**If they ask what's actually different between the four.**
+**If they ask what's actually different between providers.**
 
-> The enforcement mechanism, and they're genuinely not the same thing. Groq's JSON mode treats the schema as a hint. Gemini has `responseSchema`, which is a restricted OpenAPI dialect, so some keywords get dropped in translation. Cerebras is OpenAI-compatible `json_schema`. Ollama compiles the schema to a GBNF grammar and constrains sampling, so malformed JSON is unreachable rather than just unlikely. Four different points on the "asks nicely" to "physically can't" spectrum — which is exactly why it's worth measuring rather than assuming.
+> The honest framing is that there are two separate jobs and people conflate them constantly. Pydantic is my *type* — it defines the shape and validates what comes back. It does not constrain the model at all. Forcing the model to emit that shape is the provider's job, and that's a spectrum.
+>
+> Weakest is prompting — "reply in JSON", no guarantee. Then JSON mode, which guarantees valid JSON *syntax* but not your shape; an empty object satisfies it completely. Then Gemini's `responseSchema`, which is a restricted dialect — strong adherence, smaller language. Then OpenAI's strict mode, which compiles the schema to a grammar and masks illegal tokens during decoding. Then local runtimes with GBNF, where malformed JSON is unreachable rather than just unlikely.
+>
+> Pydantic is the type; the strict-mode grammar is the muzzle. You want both, and you should never assume one is doing the other's job.
+
+**The part most people get wrong, including me at first.**
+
+> That "physically can't emit junk" applies to *shape*, not to every constraint. Even under constrained decoding only a subset of JSON Schema gets compiled into the grammar. My evidence objects cap `observation` at 400 characters — that cap is not in anyone's muzzle. It's advisory going in, and Pydantic's check on the way back is what actually makes it true.
+>
+> So for every constraint I write, I need to know which of the two it is: enforced during decoding, or advisory-then-validated. Types, required keys and enum members are the first kind. Lengths, ranges and item counts are the second.
+
+---
+
+## Pydantic can't do it alone — it has no way to send the flag
+
+**Q. You're using Pydantic for structured outputs. Walk me through how that actually works.**
+
+> The thing worth saying first is that Pydantic does two jobs and neither one is the enforcement. It generates a JSON Schema from my class, and it validates whatever comes back. That's it. **It has no network layer — it never sees the API call.**
+>
+> The enforcement is a flag on the request. OpenAI wants `response_format` with `strict: true`; Gemini wants `response_schema` plus a JSON mime type. Different vendors, different key names, different dialects of schema accepted. Pydantic doesn't know any of that and can't set any of it.
+>
+> So there's always a third thing in the middle, whether you notice it or not: the vendor's own SDK, or a common wrapper like Pydantic AI or LangChain, or code you wrote yourself. Something has to take `model_json_schema()`, put it in the right field of the right request, and turn the muzzle on.
+
+**The failure mode this explains — worth having ready.**
+
+> If nobody sets that flag, you're in "prompt and hope" mode. You asked for JSON in the system prompt, the model sampled freely, and Pydantic tells you *afterwards* that it failed. You've already paid for the tokens.
+>
+> That's actually the tell I'd look for in a codebase. Regular `ValidationError`s on model output in production usually don't mean the model is bad — they mean nobody ever turned on the constrained decoding, and Pydantic is being used as a smoke alarm instead of a fireproof door.
+
+**If they ask which of the three you picked.**
+
+> The vendor SDKs directly, with a thin adapter per provider. Not a wrapper framework.
+>
+> The reason is specific rather than ideological: my adapters have exactly one job — call the API, hand back raw text and the provider's token counts. Parse, retry and cost-ledger all sit above them, written once. Wrapper frameworks tend to own the retry loop, and the retry *is* my measurement — the decision gate I'm designing against reads "below 95% **after one retry**", so first-attempt and retry-recovered rates have to be reported separately, by code I can instrument. A framework that transparently retries also emits calls my cost ledger never sees, which silently understates spend.
+>
+> So the rule I landed on is: build what you must measure, buy nothing that hides a number. For anything I'm *not* measuring, I'd reach for the wrapper without hesitation.
+
+**If they ask you to walk the whole path end to end.** — the one-class-two-uses story
+
+> I write the shape once as a Pydantic class. That's just a Python type at that point; nothing has called a model.
+>
+> Then `model_json_schema()` turns it into a dict — properties, types, required fields. That dict goes out on the request, in whatever field the vendor wants, with the strict flag set. That step is the muzzle; skip it and the model samples freely.
+>
+> The adapter hands me back raw text and the provider's token counts. Nothing else — it doesn't parse and it doesn't retry.
+>
+> Then `model_validate_json()` on that same class checks the reply. **Same class at both ends** — one blueprint, used to build the request and again to check the answer. If I ever had two schemas there, that's a copy-paste bug waiting to drift.
+>
+> And retry sits above the adapter, not inside it, so "worked first try", "worked after one retry", and "what it cost" stay three separate numbers.
+
+**If they ask where the validation code is.** — the answer is that there isn't any, and that's the point
+
+> There's no second checker. `model_validate_json()` *is* the validation. I never write "is `name` a string, is `age` an int" — the class already declared that, and the declaration is the check.
+>
+> One call does three things: parses the JSON, checks types and required fields against the class, and either returns the object or raises `ValidationError`.
+>
+> That's why the class pays for itself twice. The same few lines that describe the shape *to the model* are what enforce it *on the way back*. If I found an `if` block below the call re-checking those same rules by hand, I'd delete it — that's the same rule stated twice, and the two copies are free to drift.
+
+**The analogy, if they want it plainer.**
+
+> You draw a form. The adapter mails it and says "fill in *this*, nothing else." The model writes on the form. You check the handwriting against the same form. If it's unreadable you mail it once more — and you note that you paid twice.
+
+**If they ask what actually goes on the request.** — knowing the field names is the tell that you've done it
+
+> OpenAI takes `response_format` with `type: json_schema` and `strict: true`, schema nested inside. Gemini takes `response_schema` — **plus** `response_mime_type` set to `application/json`, and that second field is the one people miss; schema alone is a silent no-op. Anthropic does it through forced tool use — your schema becomes a tool's `input_schema` and you force that tool.
+>
+> Three vendors, three field names, three accepted dialects. That's the whole reason the middle layer exists.
+
+**The trap in that step, and it's the one I'm about to hit.**
+
+> `model_json_schema()` gives you a dict the API *may* understand, not one it definitely does. Pydantic emits JSON Schema 2020-12 — `$defs` and `$ref`, `prefixItems`, `anyOf` for nullables — and every vendor accepts some subset of that.
+>
+> OpenAI's strict mode has hard entry requirements too: every object needs `additionalProperties: false`, and every property has to be listed in `required`. So an optional field isn't optional — it's required-and-nullable. That's a real constraint on how you write the class, not a detail.
+>
+> My evidence schema has a `tuple[str, str]` field, which Pydantic renders as `prefixItems`. That's the least portable keyword I send, and I expect it to be the thing that breaks first.
+
+**A triage rule I'd actually use on a real bug.**
+
+> If you get a `ValidationError` on model output, ask which kind. With the muzzle on, the only errors you should *ever* see are advisory-constraint violations — a string longer than `maxLength`, a list shorter than `minItems` — because those aren't compiled into the grammar.
+>
+> So a **shape** error with the flag set — missing key, wrong type, invented field — doesn't mean the model is bad. It means the flag isn't reaching the request. Wrong field name, wrong SDK method, schema rejected and silently ignored. Check the wire before you blame the model.
+
+**If they ask what writing your own adapter actually gains you.** — the trap in this one is answering "more control"
+
+> Not enforcement, which is the thing people assume. The muzzle is identical either way — a wrapper sets the same flag on the same request and gets the same constrained decoding from the provider. Nobody gets a better guarantee by hand-rolling.
+>
+> What it gains is visibility. Three things stop being someone else's internals: the retry count, the separation between "the API rejected my schema" and "the model returned garbage", and whether every call reaches my cost ledger. And it costs me a code path per vendor, where their field names and schema dialects are now my bug to get wrong.
+>
+> It's only worth that because this project's deliverable *is* the measurements. If I were shipping a feature, I'd use the wrapper and not think about it twice. Knowing where that line sits is the part I'd want to be judged on — not which side I landed on.
+
+**If they push on LangChain specifically.**
+
+> It can do this, but adopting LangChain to set one request flag is a lot of dependency for a small job — and this project already uses LangGraph for orchestration, so I'd be pulling it in for the wrong reason. Different tool, different problem. The orchestration case earns its keep; the structured-output case doesn't.
+
+
+---
+
+## The design I reversed, and why that was the right call
+
+**Q. Tell me about a decision you got wrong on this project.**
+
+> I had an ADR — written, reasoned, accepted — that ran development across four free providers and moved to two paid ones for the final scored run. It was internally coherent. The whole point was to build the thing for $0.
+>
+> Then I started writing the provider layer and noticed what it actually committed me to: four adapters, four different schema-enforcement mechanisms, and a conformance spike whose entire output would be a table showing which cheap models mangle my schemas. And that's not a finding. That's a well-known property of cheap models. I was about to spend a meaningful chunk of the project characterising it, to avoid spending about fifteen dollars.
+
+**The part I'd actually want them to hear.**
+
+> Two things had gotten conflated. I'd justified multi-provider partly on cost tiering — cheap model for triage, capable one for ranking. But tiering doesn't need multiple providers at all; Flash-Lite to Flash to Pro inside one family does it, and the routing ablation works exactly the same.
+>
+> Once I stripped that out, exactly one requirement was left that genuinely forces a second provider: the judge can't share a model family with the ranker, or it grades its own output favourably. That's methodology, not cost. So the answer is two providers — and the number is set by the thing that makes the accuracy number credible, not by a spending preference.
+>
+> And the free-versus-paid thing never needed different vendors in the first place. Both APIs I use have a free and a paid tier on the same endpoint. Switching is a billing change, not a code change.
+
+**If they ask how you handled the reversal in the repo.**
+
+> Superseded the old ADR rather than editing it — status flipped, a note at the top explaining what replaced it, and the original reasoning left completely intact. The reasoning is the useful part: it records that I optimised for avoiding fifteen dollars and paid for it in complexity across four providers. Rewriting it to look correct would have deleted the only interesting thing in it.
+
+**If they ask what you'd do about a schema a provider rejects.**
+
+> Change the schema. Once. That's the thing I'd been getting wrong — I was asking "which provider handles my schemas best," which is a comparison-shopping question that only has an answer if you build an apparatus to answer it. The real question is "do my schemas work on the API I picked." If Gemini won't accept `prefixItems`, the field stops being a tuple and the matter is closed forever.
+>
+> The alternative — a per-provider schema translation layer — is actively worse than doing nothing, because then the conformance spike is measuring my translation layer instead of the providers, and the routing decision rests on a number about my own code.
+
+**Three failure modes I keep separate, which is easy to get wrong.**
+
+> The API rejecting the schema, the model returning unparseable text, and valid JSON that fails validation. Collapsing those into "failed" makes the whole measurement useless — the first is a fact about my schema, the third is a fact about the model. And only the last two are worth retrying: resending an identical schema to the same endpoint fails identically, so retrying a schema rejection burns a call and pollutes the retry-to-success rate with attempts that never had a chance.

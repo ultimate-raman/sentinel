@@ -18,6 +18,51 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-25 23:20 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Claude Code — stopped at a clean boundary after a repo-wide sweep. **This block supersedes the 22:53 one directly below it, which describes a four-provider design that no longer exists.** Read this one; the older one is history.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && uv run pytest tests/test_llm.py` (file does not exist yet — create it). `make check-keys` exits 0; do not re-block on credentials.
+- **In scope:** `sentinel/common/llm.py` and `tests/test_llm.py`. Adding `google-genai` to the `agent` dependency group in `pyproject.toml` is in scope; nothing else in that file is. Import the schemas from `agent/schemas.py` — do **not** redefine them; P0.3 is the transport, not the contract. **One exception:** if the Gemini API rejects a schema *keyword*, changing `agent/schemas.py` to drop it is explicitly the right fix (ADR-007) — a per-provider translation layer is explicitly the wrong one. Every call goes through `sentinel/common/ledger.py` with a real `node` (no default, on purpose).
+- **Done so far:**
+  - **ADR-007 written and swept through the entire repo.** Two providers, not four; Gemini for the main path, Groq for the judge only because SPEC §8.4 forbids the judge sharing the ranker's family. ADR-006 marked superseded with its reasoning left unedited. Touched: `SPEC.md` (§0.4, §2.2, §2.4, §10 — the spec is now a **living document**, edited in place, see AGENTS.md), `GRANDPLAN.md` (P0.3–P0.8 rewritten, §2.4 deleted), `AGENTS.md`, `config.py`, `check_keys.py`, `prices.py`, `ledger.py`, `.env.example`, `Makefile`, both test files, both note files, `what-didnt-work.md`, `environment.md`.
+  - **The seam** — `RawCompletion` (what an adapter returns: text + the provider's own token counts) and `StructuredResult[T]` (what the caller gets: parsed value + `attempts` + tokens + raw). Both frozen, slotted dataclasses. `parsed_first_try` is a property off `attempts == 1`.
+  - `uv sync --group agent` run — `openai 3.3.1`, `anthropic 1.0.0`, `groq 1.6.0`, `httpx 0.28.1`, `tenacity 9.1.4`. Note `openai`/`anthropic` are installed but ADR-007 means nothing imports them.
+  - **[`docs/structured-outputs.md`](structured-outputs.md) written — read it before writing either adapter.** It is the mechanism reference: the three jobs people conflate (Pydantic defines and validates; *something* must set the vendor flag; the *provider* constrains at sampling time), the weak→strong enforcement spectrum, and the caveat that "physically cannot emit junk" covers shape but not every keyword — `maxLength` is advisory at every provider and only real because Pydantic checks it on return. Crucially it also records that **Pydantic cannot switch enforcement on by itself** — it has no network layer, so the vendor's flag must be set by the SDK, a wrapper, or our own request code. Sentinel takes the SDK route behind thin adapters because a wrapper's automatic retry would put the §2.4 gate's number inside a dependency, and its transparent retries would emit calls the ledger never sees.
+  - `make verify` green: 54 tests, lint, format, drift checks.
+- **Not done:**
+  - **Both adapters.** Start with **Gemini** — it carries the whole main path, and its `responseSchema` is a restricted OpenAPI dialect, so it is the one likely to reject a keyword we send.
+  - `structured_call` itself: dispatch on a `"provider:model"` id, parse, **retry exactly once** feeding the error back, then ledger. The retry count must stay separable from the first attempt or P0.4 cannot report retry-to-success.
+  - **The three failure modes must not be collapsed** (documented in `llm.py`'s docstring): the API rejected the *schema* → fail fast, no retry, since an identical resend fails identically; unparseable text → retry; valid JSON that failed Pydantic → retry. An exception type for the first is the next design decision.
+  - `google-genai` is **not** in `pyproject.toml` and not installed. Gemini's adapter needs it. Groq's needs nothing new.
+  - `tests/test_llm.py`.
+- **Last error / blocker:** none. The Ollama blocker from the previous block **no longer exists** — ADR-007 removed Ollama from the design entirely.
+- **Watch for:** `Evidence.timestamp_window` is a `tuple[str, str]`, which Pydantic emits as **`prefixItems`** — JSON Schema 2020-12, and the least portable keyword we send. `Hypothesis` is the only schema emitting `$ref`/`$defs` (from `RootCauseClass`). All four emit `additionalProperties: false`. If Gemini rejects a schema outright rather than failing a completion, those three are the suspects, in that order.
+- **Next step:** Add `google-genai` to `pyproject.toml`'s `agent` group, `uv sync --group agent`, then write the Gemini adapter — one function returning `RawCompletion`, passing `Model.model_json_schema()` as `responseSchema` with `responseMimeType="application/json"`.
+- **Dirty files at checkpoint:**
+  - `M .env.example`
+  - `M AGENTS.md`
+  - `M Makefile`
+  - `M docs/GRANDPLAN.md`
+  - `M docs/SPEC.md`
+  - `M docs/STATUS.md`
+  - `M docs/decisions/ADR-006-two-tier-provider-strategy.md`
+  - `M docs/environment.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `M docs/what-didnt-work.md`
+  - `M sentinel/common/check_keys.py`
+  - `M sentinel/common/config.py`
+  - `M sentinel/common/ledger.py`
+  - `M sentinel/common/llm.py`
+  - `M sentinel/common/prices.py`
+  - `M tests/test_config.py`
+  - `M tests/test_ledger.py`
+  - `?? docs/decisions/ADR-007-one-api-per-role.md`
+- **HEAD at checkpoint:** `c334eb8` wip: P0.3 provider seam, and the dev-tier provider list it is built for
+
 ## [2026-08-25 22:53 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Claude Code — stopped deliberately at a unit boundary so the human can clear context. The step is genuinely mid-flight, not abandoned.

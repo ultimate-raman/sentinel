@@ -358,10 +358,74 @@ and ledgers, and the **Pydantic model** defines the shape of the answer. If ever
 parsed and retried, four adapters would invent four subtly different sets of rules, and any
 cross-provider comparison would be measuring our own inconsistency rather than theirs.
 
-**Also settled this session, before any code:** the spike's provider list. SPEC §2.4 and this
-ladder's own P0.3 line both predated ADR-006 and named the paid frontier pair; ADR-006 says
-development is free and local, with paid tokens reserved for the final scored run. The list is
-now Groq, Gemini, Cerebras, Ollama — recorded as a deviation in GRANDPLAN §2.4. The catch that
-made it worth stopping over: the old list omitted **Gemini**, which ADR-006 had made the
-dev-tier ranker, so the conformance table would have measured every provider except the one
-the graph leans on hardest.
+**Also settled this session, and then re-settled.** The step opened by fixing the spike's
+provider list to the four *free* ones (ADR-006's dev tier) instead of the spec's paid four. An
+hour later that was thrown out too, and ADR-007 replaced the whole scheme. The question that
+did it was blunt: **why is this project measuring which cheap model mangles our schemas?** That
+is not a finding — it is a known property of cheap models — and characterising it was going to
+cost four adapters plus a conformance study, all to avoid spending about $15.
+
+Two things had been conflated. **Cost tiering does not require multiple providers**: Flash-Lite
+→ Flash → Pro inside one family gives the routing ablation everything it needs. Strip that out
+and exactly one requirement survives that genuinely forces a second provider — SPEC §8.4, the
+judge must not share a model family with the ranker. So the count is two, set by methodology
+rather than by cost. And the free-vs-paid split never needed different *vendors*: Gemini and
+Groq each have both tiers on one endpoint, so the switch is billing, not code.
+
+**The lesson worth keeping** is about where the question was aimed. Every earlier iteration
+asked "which provider handles our schemas best?" — a comparison-shopping question that only has
+an answer if you build the apparatus to answer it. The right question was "**do our schemas work
+on the API we chose?**" — and its answer is a ten-minute schema edit, once. If Gemini's
+`responseSchema` rejects `prefixItems` (which `Evidence.timestamp_window`'s `tuple[str, str]`
+emits), the field changes shape and the matter is closed forever. Building a per-provider
+translation layer would have been worse than useless: P0.4 would then have been measuring my
+translation layer rather than the providers, and ADR-001's routing decision would have rested
+on a number about my own code.
+
+**The concept I had actually been fuzzy on, and went and read up properly.** Two jobs, routinely
+conflated: *defining and parsing* a shape is Pydantic's job, in our process; *forcing the model
+to emit* that shape is the provider's, at sampling time. **Pydantic does not constrain the
+model.** It validates after the fact — a `ValidationError` is the model having already failed
+and us having already paid for the tokens. Enforcement is a spectrum: prompt-only (no
+guarantee) → JSON mode (valid *syntax*; `{}` passes) → Gemini `responseSchema` (restricted
+dialect, strong adherence, smaller language) → OpenAI `strict` (schema compiled to a grammar,
+illegal tokens masked during decoding) → local GBNF runtimes (malformed JSON unreachable).
+Written up properly in [`structured-outputs.md`](structured-outputs.md).
+
+**The catch that connects it back to P0.2.** "Physically cannot emit junk" is true of *shape*,
+not of every constraint — only a subset of JSON Schema gets compiled into any provider's
+grammar. So `maxLength: 400` on `Evidence.observation` is advisory going in and enforced by
+Pydantic coming back, which is the same fact the P0.2 entry reached from the other direction.
+Every constraint we write is one of two kinds, and knowing which is not optional: **enforced
+during decoding** (types, required keys, enum members, object structure) or **advisory then
+validated** (lengths, ranges, item counts).
+
+**The bit that actually reframed things: Pydantic cannot fasten the muzzle itself.** It has no
+network layer — it never sees the API call. Enforcement is switched on by a *flag on the
+request*, and that flag has a different name and a different accepted schema dialect at every
+vendor. So there is always a third component between the class and the model: the vendor's SDK,
+a common wrapper like Pydantic AI or LangChain, or request-building code you wrote. Plain
+`generate()` plus a Pydantic parse afterwards is none of those — it is prompt-and-hope with a
+`ValidationError` arriving after the tokens are paid for. Good diagnostic to carry: **routine
+validation errors on model output usually mean nobody switched the muzzle on, not that the model
+is bad.**
+
+**And a decision this forced us to justify rather than assume.** Of the three, we take the
+vendor SDKs behind thin adapters, not a wrapper. The reason is specific: wrapper frameworks
+typically own the retry loop — the very convenience people adopt them for — and *the retry is
+our measurement*. §2.4's gate reads "after one retry", so first-attempt and retry-recovered rates
+have to be reported separately; a retry loop inside a dependency puts the number the routing
+decision turns on inside code we cannot instrument. The ledger argument has the same shape: a
+layer that transparently retries emits calls the ledger never sees, understating spend. The rule
+worth keeping: **build what you must measure, buy nothing that hides a number** — and for
+anything we are *not* measuring, reach for the wrapper without hesitation.
+
+**One more thing the reversal taught, which is really about tests.** Changing the price table
+broke `test_free_tier_is_priced_zero_explicitly_not_by_omission` — it asserted
+`gemini-2.5-flash` costs $0, true when Gemini was free-only. The test's *intent* ("$0 must mean
+verified free, never nobody-checked") was still exactly right; only the identifier carrying that
+meaning had moved to `gemini-free:*`. A test that fails for the right reason during a design
+change is doing its job — it marked the precise spot where an assumption had been buried. And
+it exposed a new hazard worth its own tripwire: the same model id now has two prices depending
+on billing state, which no key can reveal, so mislabelling a paid call as free would silently
+report a real bill as $0.
