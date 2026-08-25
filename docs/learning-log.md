@@ -266,3 +266,34 @@ from SPEC §5.3 and fails if a class goes unused or a fault can't be classified,
 between plan and enum is a red test, not a silent mismatch discovered three phases later.
 F14 is deliberately left out of that mapping — forcing its class now would defeat the point
 of a generalization test authored after the agent is frozen (§5.7).
+
+---
+
+## P0.2 · The four schemas — 2026-08-25
+
+**Learned.** A Pydantic model at an LLM boundary is not a data-transfer object, it is the
+grammar the provider is forced to decode into — so every constraint has to be checked for
+whether it *reaches* the emitted JSON Schema, not just whether Pydantic enforces it locally.
+`tests/test_schemas.py` asserts `maxLength: 400`, `minimum/maximum` on confidence and
+`minItems: 1` on `supporting_evidence` are present in `model_json_schema()` output, because a
+cap that only fires after the response arrives has already been paid for in tokens. The P0.2
+ladder line about Literal vs Enum is real and now asserted: `Literal` inlines as `enum`,
+while a `StrEnum` emits a `$ref` into `$defs` — and `$ref` resolution is the thinner path
+across providers, so if only `Hypothesis` fails at P0.4, that is the first thing to suspect.
+
+**Surprised.** Pydantic promotes a class docstring into the schema's `description` field,
+which means it is shipped to the provider on every call. The internal derivation note first
+written into `TriageResult`'s docstring was **38% of that schema's payload** — paid tokens,
+and instructions the model was never meant to read, inside the exact schema §2.4's routing
+gate is measured on. Moving agent-facing prose into `#` comments cut that schema from 1036 to
+678 bytes. The rule adopted and now test-enforced: **a docstring is model-facing, a `#`
+comment is agent-facing.** Also worth knowing: Pydantic v2 dropped v1's "Optional implies a
+default", so `raw_ref: str | None` is required-but-nullable — which is the behaviour we want
+here anyway, since OpenAI strict mode requires every property to appear in `required`.
+
+**Would be asked.** "Where did `TriageResult`'s fields come from — the spec doesn't define
+it?" Answer: the §6.2 topology box is the only place the spec states the node's job, so the
+four responsibilities it names became four fields, recorded as a derivation in GRANDPLAN §2.3
+rather than quietly invented. The follow-up worth having ready is why there is no `reasoning`
+field: a free-text escape hatch would make the §2.4 conformance gate easier to pass and
+therefore less informative about the thing it exists to measure.

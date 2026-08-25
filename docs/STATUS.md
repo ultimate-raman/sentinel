@@ -1,19 +1,19 @@
 # STATUS
 
 **Phase:** F (Foundations) — one item from closing; Phase 0 underway in parallel
-**Current step:** P0.2 (agent work) · F0 (finish, human, parallel) — API keys are the last thing in Phase F
+**Current step:** P0.3 (agent work, BLOCKED on keys) · F0 (finish, human) — API keys are now the critical path
 **Read first:** [`AGENTS.md`](../AGENTS.md) — the session contract, tool-agnostic
 **Source spec:** [`docs/SPEC.md`](SPEC.md) · **Ladder:** [`docs/GRANDPLAN.md`](GRANDPLAN.md) · **Checkboxes:** [`PROGRESS.md`](../PROGRESS.md)
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
 
 ## Next 3 steps
 
-> **If you are an agent picking this up cold: start at step 1.** Step 3 (F0 finish) is a
-> human action that runs in parallel and blocks nothing until P0.3. Do not wait on it.
+> **P0.2 is done.** The next agent step, P0.3, is the first one that makes an LLM call — so
+> the key blocker below is now on the critical path rather than running in parallel.
 
-1. **P0.2 — AGENT, ready now, needs no keys** — the four Pydantic schemas (`TriageResult`, `Evidence`, `Hypothesis`, `Remediation`) per SPEC §6.4, with constraints: 400-char observation cap, confidence 0–1, ≥1 supporting evidence. `Hypothesis.root_cause_class` uses `RootCauseClass` from `agent/models.py` (done, P0.1). Proof: `model_json_schema()` prints for each; a deliberately invalid instance raises `ValidationError`. `TriageResult`'s field list was not yet located in SPEC.md as of the P0.1 session — grep for it before assuming a shape; see `docs/agent-handoff.md`'s open P0.2 block
-2. **P0.3 — AGENT, needs keys** — provider abstraction, `sentinel/common/llm.py`. Blocked until F0 (finish) below lands
-3. **F0 (finish) — HUMAN, parallel, not blocking** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
+1. **F0 (finish) — HUMAN, now blocking** — `cp .env.example .env` and add **two free keys**: Groq (console.groq.com) and Gemini (aistudio.google.com). Neither needs a card. Verify: `make check-keys` exits 0. Then **tag `v0.0-foundations`** and Phase F closes
+2. **P0.3 — AGENT, needs the keys above** — provider abstraction, `sentinel/common/llm.py`: one `structured_call(model_id, schema, system, user)` over OpenAI, Anthropic, Groq, Ollama; retry-once-on-parse-failure; every call ledgered with a real `node`. Proof: the same schema round-trips through all four providers in one test run
+3. **P0.4 — AGENT, needs the keys** — `spike/schema_conformance.py`, 20 calls × 4 schemas × 4 models. Note for whoever runs it: `Hypothesis` is the only one of the four whose schema emits a `$ref`/`$defs` (from `RootCauseClass`); if a provider fails on that schema alone, suspect `$ref` resolution before suspecting the model
 
 ## Done
 - Environment audited (2026-08-24)
@@ -30,15 +30,17 @@
 - **F7** — STATUS, learning-log, what-didnt-work, interview-defense, PROGRESS
 - **F8** — pre-commit (ruff format, ruff check, detect-secrets, large-file and private-key checks). Proof passed: a commit carrying a well-known example AWS access-key id was rejected and HEAD did not move. (The literal key is deliberately not written here — the scanner blocks this file if it is, which is itself a nice confirmation)
 - **Spec saved and reconciled (2026-08-25)** — `docs/SPEC.md` added as the read-only source document; the F1 tree and F3 Makefile were built from GRANDPLAN's *references* to it and had drifted. Both now match: §3 layout exactly, and all 35 of §17's targets present
+- **P0.2** — `agent/schemas.py`: `TriageResult`, `Evidence`, `Hypothesis`, `Remediation` per SPEC §6.4, all `extra="forbid"`. `tests/test_schemas.py` asserts the constraints reach the *emitted* JSON Schema (`maxLength: 400`, confidence `minimum`/`maximum`, `minItems: 1` on `supporting_evidence`), not merely that Pydantic enforces them. `uv run python -m agent.schemas` prints all four. **`TriageResult`'s field list is derived, not quoted** — the spec never defines it; see GRANDPLAN §2.3. Also established: docstrings are promoted into the emitted schema and are therefore model-facing prose, enforced by a test (see `what-didnt-work.md`)
 - **P0.1** — `agent/models.py`: `RootCauseClass` (13-member closed enum) and `MECHANISM_CLASS_REGISTRY` keyed by the four families with held-out variants. `tests/test_models.py` hardcodes the SPEC §5.3 planned catalog's fault→class mapping and asserts full coverage in both directions
 
 ## Open questions
+- **`TriageResult`'s true shape.** Derived from the §6.2 topology box, not quoted from the spec (GRANDPLAN §2.3). If the spec's own field list ever surfaces, reconcile `agent/schemas.py` against it and **re-run P0.4** rather than assuming the conformance numbers carry over
 - **k6 vs Locust** for load generation — decide at P1.11. k6 is installed, so it is the default unless Locust wins on a specific need
 - Which frontier provider is ranker (A) vs judge (B) — decide at P0.7 from conformance data, record as ADR-004
 - ~~WSL2 vs Git Bash~~ — **decided in F0**, see ADR-002
 
 ## Blockers
-- **Free-tier API keys.** `GROQ_API_KEY` and `GOOGLE_API_KEY` are unset. Both are no-card signups. `cp .env.example .env`, fill in, verify with `make check-keys`. Gates Phase 0 (from P0.3 — P0.1 and P0.2 make no LLM calls) and is the only thing left in Phase F.
+- **Free-tier API keys.** `GROQ_API_KEY` and `GOOGLE_API_KEY` are unset. Both are no-card signups. `cp .env.example .env`, fill in, verify with `make check-keys`. **Now the critical path**: P0.1 and P0.2 are done and made no LLM calls, so P0.3 onward is fully blocked on this. It is also the only thing left in Phase F.
   The paid pair (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) is **not** a blocker: per ADR-006 it is needed only for the final scored suite, and `make check-keys` does not fail on it. `make check-keys FINAL=1` when that day comes
 - ~~Docker daemon~~ — **cleared 2026-08-25**
 - ~~Spec §16 not in repo~~ — **cleared 2026-08-25**, `docs/SPEC.md` added and §16 copied into `interview-defense.md` verbatim

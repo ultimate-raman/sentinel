@@ -128,3 +128,31 @@ difference. Reading two lists side by side is exactly the task humans are worst 
 **The general lesson**, and it applies well beyond a directory tree: when a plan derives
 from a source, put the source in the repo before building from the plan. Otherwise the
 first artifact is built against a lossy summary, and the loss is invisible.
+
+---
+
+## Docstrings as scratch space — P0.2, 2026-08-25
+
+**Symptom.** `TriageResult`'s docstring was written as a note to the next agent, explaining
+that its fields were derived from the §6.2 topology box rather than quoted from §6.4, and
+pointing at GRANDPLAN §2. Running the step's own proof (`uv run python -m agent.schemas`)
+printed that note back inside the emitted JSON Schema as `"description"`. Measured: 404 of
+`TriageResult`'s 1036 schema bytes — 38% — were internal build commentary.
+
+**Diagnosis.** Pydantic promotes a class docstring into the emitted schema. At an ordinary
+code boundary a docstring is free; at an LLM boundary the schema *is the prompt*, so a
+docstring is billed on every call and read by the model as documentation. The failure was
+silent in both directions — the tests passed, the schema was valid, and nothing would have
+surfaced it except printing the artifact and looking at it. Worse than the cost: this is the
+schema §2.4 gates the routing table on, so noise in its description would have perturbed the
+P0.4 conformance numbers with no trace of why.
+
+**Resolution.** Agent-facing prose moved to `#` comments, which are not emitted; docstrings
+rewritten as one model-facing sentence each. `TriageResult` 1036 → 678 bytes. The rule is
+enforced by `test_docstrings_are_model_facing_not_agent_facing`, which fails on any emitted
+description over 120 chars or containing `SPEC.md`, `GRANDPLAN`, `§`, `P0.`, `TODO` or
+`DERIVED` — a rule with no test would have rotted the first time someone jotted a note.
+
+**The general lesson.** When an artifact is generated *from* your source code and sent
+somewhere, run the generator and read the output before believing the tests. Green tests
+proved the schema was correct; only printing it showed what was in it.

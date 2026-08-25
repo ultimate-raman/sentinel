@@ -35,3 +35,24 @@ Primary docs: Claude Code loads `CLAUDE.md`. Ours imports `AGENTS.md`. Don't tru
 
 **If they say prove it.** (don't lead with this)
 `AGENTS.md`; generator + commit-msg + progress + checkpoint scripts; drift hook validated by corrupting `CLAUDE.md`; staleness check that caught a handoff three commits behind HEAD on first run.
+
+---
+
+## The schema is the prompt
+
+**Q. You're using Pydantic for structured output. What's the non-obvious part?**
+
+> That the schema isn't validation you run afterwards — it's the grammar the model is forced to decode into. So the question for every constraint is whether it *reaches the provider*, not whether Pydantic enforces it.
+>
+> Our evidence objects cap `observation` at 400 characters. If that cap only fired on the response, we'd have already paid for the tokens we're rejecting — four investigators fan out in parallel into an additive reducer, so context growth is unbounded by construction and the cap is the only thing forcing summarization. So the tests assert `maxLength: 400` is present in the emitted JSON Schema, not just that a long string raises.
+>
+> Same reasoning made root-cause class a closed 13-member enum. As a string, a model inventing a plausible-sounding class gives you a confident, unfalsifiable wrong answer. As an enum it's a parse error you can count — the hallucination rate falls out of the conformance run for free.
+
+**If they push on Literal vs Enum.**
+They don't serialize the same. A `Literal` inlines as `enum` in the property; a Python `StrEnum` emits a `$ref` into `$defs`. `$ref` resolution is the thinner, more variable path across providers. So we used `Literal` for the small fixed sets with no behaviour attached, and kept the enum only where the vocabulary is genuinely shared with the fault catalog and the scorer — and if one schema fails conformance on a weaker provider, that's the first thing we'd look at.
+
+**The mistake worth telling them about.**
+
+> I put a note to the next engineer in a model's docstring — where the fields came from, which spec section. Then I actually printed the schema, and there it was as the `description`. Pydantic promotes docstrings into the emitted schema, so that note was 38% of that schema's payload, billed on every call, being read by the model as documentation. And it was the one schema our provider-routing decision was gated on, so it would have quietly skewed the number we were about to make a decision from.
+>
+> Rule now: docstrings are model-facing, `#` comments are agent-facing, and a test fails the build if a description exceeds 120 characters or mentions a spec section. The broader lesson is that green tests told me the schema was *correct*; only printing it told me what was *in* it.

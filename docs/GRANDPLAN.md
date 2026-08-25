@@ -93,6 +93,28 @@ will be genuine: leakage auditing and calibration timing.
 grounding validator. Defining it late means retrofitting five consumers. Step P0.1 defines it before the first LLM call
 is made — which also makes the Phase 0 enum-conformance measurement meaningful rather than synthetic.
 
+### 2.3 `TriageResult`'s field list is derived, not quoted (P0.2, 2026-08-25)
+
+SPEC §6.4 prints `Evidence`, `Hypothesis` and `Remediation` verbatim, and prints
+`RecalledIncident` and `InvestigationState` too — but `TriageResult` appears only as a type
+annotation (`triage: TriageResult`) and in §2.4's conformance gate. Its field list is nowhere
+in the document. P0.2 could not be built without one.
+
+**What was done.** The fields were derived from the only place the spec describes the node's
+job: the §6.2 topology box, which labels TRIAGE *"severity, blast radius, investigator
+selection, memory query"*. That is four responsibilities, so `TriageResult` has four fields,
+one each — `severity`, `blast_radius`, `selected_investigators`, `memory_query`. Nothing was
+invented beyond them; in particular there is no `reasoning` field, because a free-text escape
+hatch would make the §2.4 conformance gate easier to pass and therefore less informative.
+
+**Why it matters.** §2.4 gates the entire routing table on Groq's conformance *on this schema*.
+A shape chosen here silently sets the difficulty of that measurement. `selected_investigators`
+is a `list[Literal[...]]` — a constrained-array-of-enum, the hardest thing in the schema and
+the thing most likely to separate providers, which is exactly what a gate should test.
+
+**If the spec's own field list ever surfaces**, reconcile against `agent/schemas.py` and re-run
+P0.4 rather than assuming the numbers carry over.
+
 ---
 
 ## 3. The cut ladder — decide now, not at 11pm on a Sunday

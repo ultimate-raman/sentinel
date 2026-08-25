@@ -29,8 +29,8 @@
 
 ## Phase 0 — Provider schema spike
 
-- [ ] **P0.1** — The closed taxonomy
-- [ ] **P0.2** — The four schemas
+- [x] **P0.1** — The closed taxonomy  `0647945`
+- [x] **P0.2** — The four schemas  `40735ff`
 - [ ] **P0.3** — Provider abstraction
 - [ ] **P0.4** — The conformance harness
 - [ ] **P0.5** — Run and record
@@ -167,4 +167,4 @@
 
 ---
 
-8 of 117 steps have a commit.
+10 of 117 steps have a commit.
