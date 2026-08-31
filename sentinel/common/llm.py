@@ -39,8 +39,13 @@ retry-to-success at all. So the count travels with the value.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
+from google import genai
+from google.genai import errors, types
 from pydantic import BaseModel
+
+from sentinel.common.config import get_settings
 
 
 class SchemaRejectedError(Exception):
@@ -131,3 +136,110 @@ class StructuredResult[T: BaseModel]:
         rate *after* the retry is the separate number the gate compares to ~95%.
         """
         return self.attempts == 1
+
+
+@lru_cache(maxsize=1)
+def _gemini_client() -> genai.Client:
+    """The one Gemini client for this process.
+
+    Cached because a `Client` owns an HTTP connection pool; building a fresh one
+    per call would open a new TLS connection for every LLM request, which on a
+    graph that makes six calls per incident is pure added latency.
+
+    The cost of the cache is that the key is read once, at first call. A test
+    that swaps `GOOGLE_API_KEY` after any Gemini call has happened will not see
+    the change. That matches `get_settings()`, which is itself cached, so the
+    behaviour is at least consistent across the process rather than surprising
+    in one place only.
+    """
+    key = get_settings().google_api_key
+    if key is None:
+        raise RuntimeError(
+            "GOOGLE_API_KEY (or GEMINI_API_KEY) is not set -- run `make check-keys`. "
+            "Gemini serves Sentinel's entire main path (ADR-007), so this is fatal, "
+            "not degradable."
+        )
+    return genai.Client(api_key=key.get_secret_value())
+
+
+def _gemini_complete(
+    *,
+    model: str,
+    schema: type[BaseModel],
+    system: str,
+    user: str,
+) -> RawCompletion:
+    """One Gemini call, schema-constrained at sampling time. No parse, no retry, no ledger.
+
+    **`response_json_schema`, not `response_schema`.** The two fields are
+    mutually exclusive and speak different dialects. `response_schema` takes a
+    restricted OpenAPI 3.0 subset; `response_json_schema` takes JSON Schema,
+    which is exactly what Pydantic's `model_json_schema()` emits -- including
+    `$ref`/`$defs` (which `Hypothesis` needs for `RootCauseClass`), `prefixItems`
+    (which `Evidence.timestamp_window` emits as a 2-tuple) and
+    `additionalProperties: false` (which all four schemas carry). Choosing the
+    other field is what would have forced a translation layer ADR-007 forbids.
+
+    **`response_mime_type` is not optional decoration.** Setting a schema field
+    without it is a silent no-op: the call succeeds, no error is raised, and the
+    model returns unconstrained prose. That failure looks exactly like a bad
+    model and would be debugged as one.
+
+    **One keyword this does not buy: `maxLength`.** Neither Gemini schema field
+    supports it, so SPEC's 400-character cap on an observation is enforced only
+    by Pydantic when the text comes back -- an over-long observation is failure
+    mode 3 and costs a retry. P0.4 must attribute part of its retry rate to that
+    field rather than reading it as model quality.
+    """
+    try:
+        response = _gemini_client().models.generate_content(
+            model=model,
+            contents=user,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                response_mime_type="application/json",
+                response_json_schema=schema.model_json_schema(),
+            ),
+        )
+    except errors.ClientError as exc:
+        # A 400 from this endpoint means Google refused to *accept the request*,
+        # so no sampler ever ran -- failure mode 1. Everything else (401 bad
+        # key, 429 rate limit, 5xx) propagates untouched: those are transport
+        # problems, and dressing them as schema rejections would send a reader
+        # to `agent/schemas.py` to hunt a bug that is not there.
+        #
+        # Deliberately coarse: this does NOT string-match Google's prose to
+        # confirm the schema specifically is at fault. A 400 could in principle
+        # be an oversized request instead. Matching on message text would
+        # silently misclassify the day Google rewords it, and a wrong "your
+        # schema is fine" is far more expensive than a wrong "check your
+        # schema" -- because `detail` carries Google's own message verbatim, so
+        # the true cause is still in front of whoever reads the error.
+        if exc.code != 400:
+            raise
+        raise SchemaRejectedError(
+            provider="gemini",
+            model=model,
+            schema_name=schema.__name__,
+            detail=str(exc.message),
+        ) from exc
+
+    usage = response.usage_metadata
+
+    # `thoughts_token_count` is added to the completion side on purpose. On the
+    # 2.5 thinking models Google bills reasoning tokens at the output rate but
+    # reports them OUTSIDE `candidates_token_count`. Reading only that field
+    # would under-report cost by the entire thinking budget -- silently, and
+    # worst on exactly the hard incidents where the model thinks longest.
+    completion = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+
+    # `response.text` is None when a candidate came back empty -- a safety block
+    # or a MAX_TOKENS stop. Coerced to "" rather than raised, so it lands as
+    # failure mode 2 (unparseable) and is retried once by `structured_call`,
+    # instead of inventing a fourth failure mode for what is, from the caller's
+    # side, the same event: the model did not produce usable output.
+    return RawCompletion(
+        text=response.text or "",
+        prompt_tokens=usage.prompt_token_count or 0,
+        completion_tokens=completion,
+    )
