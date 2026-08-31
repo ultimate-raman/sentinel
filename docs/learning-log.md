@@ -5,6 +5,12 @@ asked about it. Appended at session end, never reconstructed later.
 
 ## P0.3 — Groq client setup — 2026-08-31
 
+### Groq completion unit — 2026-08-31
+
+**Learned.** Groq's Llama JSON object mode checks JSON syntax, while the unchanged Pydantic schema in the system message only instructs the model about fields; the shared caller must validate the answer ([model capabilities](https://console.groq.com/docs/model/llama-3.3-70b-versatile)).
+**Surprised.** Groq can report HTTP 400 after generating invalid JSON, so copying Gemini's coarse status-based schema-rejection rule would misclassify a generation failure ([output-mode documentation](https://console.groq.com/docs/structured-outputs)).
+**Would be asked.** How do you distinguish a rejected request from a failed generated answer without treating missing token usage as zero cost?
+
 ### Interview-note revision — 2026-08-31
 
 **Learned.** Interview answers need a mechanism and a trade-off; implementation progress belongs in the status and handoff files.

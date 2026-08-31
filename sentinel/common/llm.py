@@ -38,6 +38,7 @@ retry-to-success at all. So the count travels with the value.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -265,4 +266,47 @@ def _gemini_complete(
         text=response.text or "",
         prompt_tokens=usage.prompt_token_count or 0,
         completion_tokens=completion,
+    )
+
+
+def _groq_complete(
+    *,
+    model: str,
+    schema: type[BaseModel],
+    system: str,
+    user: str,
+) -> RawCompletion:
+    """One Groq JSON-mode call, with the schema supplied as prompt instructions.
+
+    The Llama judge supports JSON object mode, not strict JSON Schema output.
+    Send Pydantic's schema unchanged in the system message; it guides the model
+    but does not constrain decoding. The shared caller must validate the reply.
+
+    Groq can return a 400 after generating invalid JSON. Preserve that error:
+    it is not evidence that the endpoint refused a schema, since JSON mode has
+    no schema parameter. Do not turn failed_generation into a RawCompletion
+    with invented usage counts; error accounting belongs to the shared caller.
+    """
+    response = _groq_client().chat.completions.create(
+        model=model,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    f"{system}\n\nReturn only a JSON object matching this JSON Schema:\n"
+                    f"{json.dumps(schema.model_json_schema())}"
+                ),
+            },
+            {"role": "user", "content": user},
+        ],
+        response_format={"type": "json_object"},
+    )
+    usage = response.usage
+    if usage is None:
+        raise RuntimeError("Groq returned no usage counts; cannot account for this call.")
+
+    return RawCompletion(
+        text=response.choices[0].message.content or "",
+        prompt_tokens=usage.prompt_tokens,
+        completion_tokens=usage.completion_tokens,
     )

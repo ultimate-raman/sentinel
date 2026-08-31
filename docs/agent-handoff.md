@@ -18,6 +18,45 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-09-01 00:00 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — preparing the explicitly approved Groq adapter commit and push. Supersedes the 23:22 block's pending approval; no new implementation unit started.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, one retry for invalid output, and per-call cost records.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`; all 54 tests and other gates passed for the reviewed unit, and are rerun for this commit.
+- **In scope:** The six reviewed files: `sentinel/common/llm.py`, `docs/STATUS.md`, `docs/agent-handoff.md`, `docs/interview-prep.md`, `docs/learning-log.md`, and `docs/what-didnt-work.md`.
+- **Done so far:** `_groq_complete` sends the unchanged schema in the system prompt with JSON object mode, returns raw text and usage, and preserves provider errors. Local simulated-HTTP checks passed; the human said "commit and push". Use `wip: P0.3` so this partial unit does not mark the whole step complete.
+- **Not done:** Shared dispatch, parse/retry/ledger code, durable adapter tests, and the live P0.3 proof. No live Groq request has been sent. This block precedes the approved commit; inspect git for its result and remote state.
+- **Last error / blocker:** None for committing and pushing. Shared error accounting still needs a policy for generation failures without reported usage; keep this uncertainty distinct from zero cost.
+- **Next step:** Explain the shared caller's treatment of provider generation errors and unknown usage before writing its first unit; inspect `ledger.py` first and retain the one-unit teaching pace.
+- **Dirty files at checkpoint:** The six reviewed files listed under In scope, including this approval handoff and the STATUS update.
+- **HEAD at checkpoint:** `190c380` — before the approved Groq completion adapter commit.
+
+## [2026-08-31 23:22 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — stopping after the `_groq_complete` teaching unit for the human's response, per AGENTS.md §0. No commit or push authorised for this unit.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`. Local simulated-HTTP checks and all 54 tests plus lint, format and drift gates passed. No live Groq proof yet.
+- **In scope:** `_groq_complete` and its import in `sentinel/common/llm.py`; attached STATUS, learning-log, interview-prep, diagnosis and handoff notes. No schema, spec, model, auth-path or public API changes.
+- **Done so far:**
+  - Added one function using Groq JSON object mode and the unchanged Pydantic schema as system-message instructions, consistent with ADR-007's weaker Groq enforcement. Returns raw content and usage, fails on missing usage, preserves provider errors without misclassifying HTTP 400 as schema rejection.
+  - Checked current official Groq model/output documentation and the installed SDK. Simulated HTTP checks exercised request contents, unchanged schema/user input, raw response, exact usage, empty content, missing usage, and 400/429 propagation with one request per invocation. These checks were run from stdin, not added as a second teaching unit.
+- **Not done:**
+  - Human review and commit approval for this unit; shared dispatch, parse/retry/ledger code; durable adapter tests and the full live P0.3 proof. No provider calls were sent in this turn.
+- **Last error / blocker:** No active tooling blocker. Groq can fail generation with HTTP 400; shared error accounting must handle unknown usage without inventing zero counts. Explicit Git Bash resolved the shell-launch failure; selective line-ending restoration preserved all historical handoff blocks byte for byte.
+- **Next step:** After the human responds, explain the shared caller's treatment of provider generation errors and unknown usage before writing its first unit; inspect `ledger.py` first and retain the one-unit teaching pace.
+- **Dirty files at checkpoint:**
+  - `M sentinel/common/llm.py`
+  - `M docs/STATUS.md`
+  - `M docs/learning-log.md`
+  - `M docs/interview-prep.md`
+  - `M docs/what-didnt-work.md`
+  - `M docs/agent-handoff.md`
+- **HEAD at checkpoint:** `190c380` docs: P0.3 clarify interview answers and notes guidance
+
 ## [2026-08-31 23:18 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Codex — preparing the explicitly approved documentation commit and push; supersedes the 23:16 block's pending approval. No new implementation unit started.

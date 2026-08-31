@@ -314,6 +314,13 @@ LF/CRLF line endings inserted by the patch in `llm.py`; Ruff normalized that fil
 documentation edits were aligned with their original endings while preserving unchanged
 lines, including the older handoff blocks, byte for byte.
 
+**Recurrence during the completion unit (2026-08-31).** The shell override again reached WSL;
+explicit Git Bash worked. The checkpoint scaffold then rewrote older handoff line endings,
+showing hundreds of changed lines for one added block. Restored the history's original bytes
+and kept only the new block; this is a file-writing issue, not a change to the recorded work.
+The first restoration attempt stopped on pre-existing mixed endings in the learning log;
+preserving each unchanged line individually resolved it without normalizing history.
+
 ## Interview answers became progress reports — 2026-08-31
 
 The human rejected three answers that mixed status updates, dramatic anecdotes, and weak

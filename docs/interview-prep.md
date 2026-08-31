@@ -233,7 +233,14 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 
 ## Are your schema constraints actually enforced?
 
-> Shape is. Most constraints aren't.
+> It depends on the provider and output mode. Groq's Llama JSON mode checks JSON syntax,
+> not required fields or allowed values: `{}` is valid JSON but lacks the fields of an
+> evidence record. Sending the schema in the prompt gives instructions; Pydantic, the
+> Python validation library, checks whether the returned data actually satisfies them.
+
+[Groq Llama capabilities](https://console.groq.com/docs/model/llama-3.3-70b-versatile)
+
+**Gemini uses a different request mechanism.**
 >
 > Gemini takes the schema in one of two fields. `response_schema` is a restricted OpenAPI
 > subset; `response_json_schema` takes real JSON Schema, which is what Pydantic emits — so
@@ -247,9 +254,12 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 
 **Why that matters for reading the numbers.**
 
-> Part of my retry rate is one known unenforced field, not a model that can't follow
-> instructions. Constrained decoding guarantees an object of the right shape. It doesn't
-> guarantee the values inside satisfy every predicate you attached to them.
+> A validation failure must be interpreted against the output mode. On Groq JSON mode,
+> a missing field can occur even when the request flag is correct. On Gemini, an over-long
+> observation can expose an unenforced constraint. A parse-success rate alone cannot tell
+> which mechanism caused the failure.
+
+[Groq output-mode guarantees and errors](https://console.groq.com/docs/structured-outputs)
 
 ## How do you calculate model cost, and what can that calculation miss?
 
