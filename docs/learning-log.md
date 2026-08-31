@@ -5,6 +5,12 @@ asked about it. Appended at session end, never reconstructed later.
 
 ## P0.3 — Groq client setup — 2026-08-31
 
+### Missing usage in the ledger — 2026-09-01
+
+**Learned.** Recording a failed attempt does not establish its cost: if the provider supplies no token counts, the usage is unknown rather than zero.
+**Surprised.** A local regression test found that the ledger writes `(0, 0, 0.0)` for input tokens, output tokens and cost after an error with no usage; the earlier failure test supplied counts before raising and therefore missed this case.
+**Would be asked.** How do you distinguish measured zero usage from missing information, and what can a total excluding unmeasured calls establish about the budget?
+
 ### Note clarity and consolidation — 2026-09-01
 
 **Learned.** A clear explanation names the actual rules — required fields, data types and allowed values — and separates provider checks from local validation.

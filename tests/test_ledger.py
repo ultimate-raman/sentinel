@@ -100,6 +100,23 @@ def test_failed_call_is_still_recorded(tmp_path: Path) -> None:
     assert line["prompt_tokens"] == 200
 
 
+def test_failed_call_without_usage_is_unknown_not_free(tmp_path: Path) -> None:
+    """Missing provider counts must not become a measured zero-token call."""
+    path = tmp_path / "costs.jsonl"
+    failure = RuntimeError("provider failed before reporting usage")
+    with pytest.raises(RuntimeError) as caught:  # noqa: SIM117
+        with record(provider="groq", model="llama-3.3-70b-versatile", node="judge", path=path):
+            raise failure
+
+    assert caught.value is failure
+    rows = read(path)
+    assert len(rows) == 1
+    line = rows[0]
+    assert line["parse_ok"] is False
+    assert line["error"] == "RuntimeError"
+    assert (line["prompt_tokens"], line["completion_tokens"], line["usd"]) == (None, None, None)
+
+
 def test_appends_rather_than_overwrites(tmp_path: Path) -> None:
     path = tmp_path / "costs.jsonl"
     for node in ("triage", "investigate", "synthesis"):

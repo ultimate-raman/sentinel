@@ -193,7 +193,9 @@ For what each provider enforces, see
 **What would establish accuracy?** Check that the counts cover the billable token categories,
 the rates match the model and billing tier, and recorded totals reconcile with provider usage.
 A timeout can leave usage unknown even if generation occurred; a local cost estimate alone
-doesn't prove the invoice total.
+doesn't prove the invoice total. Missing counts are not evidence of zero usage. A total
+excluding unmeasured calls is only a known subtotal, so it cannot establish that all spending
+stayed within the budget.
 
 ## Why control retries instead of leaving them to the provider library?
 

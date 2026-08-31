@@ -6,6 +6,24 @@ this information is worth more than the working code and evaporates fastest.
 
 ---
 
+## Defaulting missing token usage to zero — 2026-09-01
+
+**Symptom.** `test_failed_call_without_usage_is_unknown_not_free` records a simulated
+provider error without calling `usage()`. The saved input count, output count and cost are
+`(0, 0, 0.0)`; the test expects unknown values and fails.
+
+**Diagnosis.** `CallRecord` starts both counts at zero, and `_append` computes a cost
+whenever a price-table entry exists. The existing failed-call test supplies counts before
+raising an error, so it checks error recording but not missing usage.
+
+**Proposed correction, not yet applied.** Represent missing counts as `None` (JSON `null`),
+skip cost calculation when counts are absent, and teach the cost report to label incomplete
+totals. This changes the public record fields and needs the human's explicit approval under
+AGENTS.md §4. No historical ledger rows have been changed; their zeros alone cannot establish
+whether usage was reported. The new test intentionally remains failing at this checkpoint.
+
+---
+
 ## Building the toolchain PATH by string-substituting `$LOCALAPPDATA`
 
 **Symptom.** `scripts/env.sh` added the winget package directories to `PATH`, the

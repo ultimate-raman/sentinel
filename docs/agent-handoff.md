@@ -18,6 +18,44 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-09-01 00:18 IST] P0.3 — Provider abstraction — BLOCKED
+
+- **Last tool:** Codex — preparing the test and notes commit/push explicitly requested by the human. Supersedes the previous block's statement that this unit has no commit/push approval.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, retry and cost accounting; this slice captures the missing-usage bug without changing runtime behaviour.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`. The latter currently fails at `test_failed_call_without_usage_is_unknown_not_free`; 54 other tests pass. Run lint, format and drift checks separately because `make verify` stops at the test failure.
+- **In scope:** `tests/test_ledger.py`, `docs/STATUS.md`, `docs/interview-prep.md`, `docs/learning-log.md`, `docs/what-didnt-work.md`, and this handoff.
+- **Done so far:** The regression test demonstrates missing usage saved as `(0, 0, 0.0)` instead of unknown values. Original error propagation and one saved failure row pass. Notes reviewed; `make verify` rerun with the same sole failure. Human explicitly authorised committing and pushing this unfinished slice.
+- **Not done:** Runtime accounting correction, cost-report support for unknown counts, shared caller, adapter tests and full P0.3 proof. This handoff precedes the authorised commit/push; inspect git for its outcome.
+- **Last error / blocker:** Known failing test. Approval to commit/push the test does not authorise the proposed public token-field change, which still awaits an explicit response under AGENTS.md §4.
+- **Next step:** Confirm approval for nullable ledger token fields before teaching and implementing the next single unit. Preserve one-unit pacing; do not begin another ladder step.
+- **Dirty files at checkpoint:** The six files listed under In scope.
+- **HEAD at checkpoint:** `855505a` — `docs: P0.3 clarify schema notes and strengthen editorial rules`.
+
+## [2026-09-01 00:15 IST] P0.3 — Provider abstraction — BLOCKED
+
+- **Last tool:** Codex — stopping after one regression-test unit for the human's response under AGENTS.md §0; the proposed public record-field change also needs explicit approval under §4.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && uv run pytest -o addopts= -q tests/test_ledger.py::test_failed_call_without_usage_is_unknown_not_free`; then `make checkpoint && make verify`. The new test is expected to fail until the accounting correction is taught and applied.
+- **In scope:** `tests/test_ledger.py` and the attached learning, interview, failure, status and handoff notes. Proposed next changes to `sentinel/common/ledger.py` and its consumer `sentinel/common/cost_report.py` await approval; retain one-unit pacing.
+- **Done so far:**
+  - Added one local test that raises before `usage()`, checks propagation of the original error and exactly one saved failure row, and expects unknown token counts and cost. It fails on actual `(0, 0, 0.0)` versus expected `(None, None, None)`. No provider request was sent and no runtime code was changed. Updated existing cost interview guidance and recorded the diagnosis.
+  - `make verify` stops at the new assertion. A separate full-suite run reports 54 passed, 1 failed; lint, format, agent-doc drift and progress checks pass. Reviewed the affected prose. Restored original line endings on unchanged lines and verified that prior handoff history is byte-for-byte unchanged.
+- **Not done:**
+  - Nullable token fields, conditional pricing, and cost-report support for absent counts/incomplete totals. Shared dispatch, parse/retry/ledger code, durable adapter tests and the live P0.3 proof remain unwritten. No commit or push is authorised for this unit.
+- **Last error / blocker:** The reproduced unknown-usage bug intentionally leaves the test failing. Await the human's response and explicit approval before changing the public record fields from integer-only values to integers or `None` (JSON `null`).
+- **Next step:** After approval, explain and implement one ledger unit toward representing missing usage explicitly; do not write the complete shared caller or change multiple functions at once. Recommended retry policy, explained but not implemented: provider errors propagate; returned text failing JSON parsing or local validation gets one correction attempt.
+- **Dirty files at checkpoint:**
+  - `M docs/STATUS.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `M docs/what-didnt-work.md`
+  - `M tests/test_ledger.py`
+- **HEAD at checkpoint:** `855505a` docs: P0.3 clarify schema notes and strengthen editorial rules
+
 ## [2026-09-01 00:07 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Codex — preparing the explicitly approved note correction, consolidation and instructions commit/push. Supersedes the 00:02 block's pending response/approval. No runtime implementation advanced.
