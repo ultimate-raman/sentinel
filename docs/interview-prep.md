@@ -1,8 +1,9 @@
 # Interview prep notes
 
-**Spoken answers, not documentation.** Lead with the sentence that matters. Script names and hook counts stay in your head for "prove it."
-
-House rule: if it doesn't fit in ~30 seconds, it isn't an answer yet.
+Prepare for an interview about the completed project. Explain the mechanism, the design
+choice, and its trade-off; leave implementation progress in STATUS and the handoff.
+Keep answers short, but include enough detail to answer "how?" and "why?" without memorising
+slogans. Writing rules: AGENTS.md §0, "Interview prep is for the completed project."
 
 ---
 
@@ -250,51 +251,50 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > instructions. Constrained decoding guarantees an object of the right shape. It doesn't
 > guarantee the values inside satisfy every predicate you attached to them.
 
-## How do you know your cost tracking is accurate?
+## How do you calculate model cost, and what can that calculation miss?
 
-> Because I checked what the provider actually reports, rather than reading the field with the
-> obvious name.
+> Providers bill tokens: the units a model processes and generates. I use the usage counts
+> returned by the provider and the model's separate input and output prices. With rates per
+> million tokens, cost is `(input_tokens × input_rate + output_tokens × output_rate) / 1,000,000`.
 >
-> Gemini returns three token counts: prompt, candidates, and thoughts. Reasoning tokens are
-> billed at the output rate but reported *outside* `candidates_token_count`. So the intuitive
-> implementation — output equals candidates — under-reports every call to a thinking model.
+> Counting only the visible answer misses internal reasoning. Gemini reports that separately,
+> but charges for it as output, so the output count includes both the answer and the reasoning.
+> Rejecting an answer during validation doesn't undo that usage; generating a replacement
+> can add another charge.
+
+[Gemini billing details](https://ai.google.dev/gemini-api/docs/thinking#pricing)
+
+**What would establish accuracy?** Check that the counts cover the billable token categories,
+the rates match the model and billing tier, and recorded totals reconcile with provider usage.
+A timeout can leave usage unknown even if generation occurred; a local cost estimate alone
+doesn't prove the invoice total.
+
+## Why control retries instead of leaving them to the provider library?
+
+> A retry sends another request after a failure. One call to Groq's Python library can send
+> up to three requests: the original plus two automatic retries for certain network or server
+> errors. Code counting library calls would see one call, not those individual attempts.
+> Setting `max_retries=0` makes the first failure reach our code instead. It removes automatic
+> recovery from temporary failures, but makes the retry decision explicit.
+
+[Groq retry behaviour](https://github.com/groq/groq-python#retries)
+
+**The failure determines whether a retry can help.** Sentinel's policy distinguishes:
+
+| Failure | Response | Why |
+|---|---|---|
+| Network or service failure, such as a timeout | Propagate the error; no automatic Groq resend | This is a delivery/service problem, not evidence that the model produced an invalid answer. |
+| An answer arrives but cannot be read as JSON or fails the required data rules | Send the validation error back with the request, once | The model gets specific feedback to correct its answer; both attempts matter for cost and success rate. |
+| The provider refuses the schema, the description of the required data shape | Fail without retrying the same schema | Another generation attempt cannot fix a request format the provider will not accept. |
+
+## Why pin a model ID instead of using `-latest`?
+
+> `-latest` is an alias: the provider can redirect that name to a newer model without changing
+> our code. If accuracy improves after a prompt change, but the alias also moved, we cannot
+> attribute the improvement to the prompt alone.
 >
-> I measured it: one small triage call to Flash came back with 151 candidate tokens and 1398
-> thinking tokens. Reading only the candidates field would have logged 151 instead of 1549. A
-> ten-fold under-report, on the number my $50 ceiling is enforced from.
+> A specific model ID makes upgrades an explicit experiment change. The trade-off is that we
+> must choose upgrades and handle retirements ourselves. Pinning reduces one source of change;
+> it doesn't guarantee identical answers or make a preview model immutable.
 
-**Why that bug would have survived testing.**
-
-> Flash-Lite reports zero thinking tokens. All my cheap development traffic would have agreed
-> perfectly with the naive implementation, and the error would have appeared only once the
-> expensive nodes went live — which is precisely when the budget matters and precisely when
-> nobody re-derives their token accounting.
->
-> The general version: a metric that is correct on your cheap path and wrong on your expensive
-> path is worse than one that is wrong everywhere, because nothing ever contradicts it.
-
-## Why disable the Groq SDK's built-in retries?
-
-> The SDK retries some network and service failures twice by default. That is useful for
-> ordinary applications, but it can hide multiple requests behind one call in my code.
-> I set `max_retries=0` so those failures reach the shared layer directly. That is separate
-> from the retry I plan for an answer that fails validation: that retry feeds the error back
-> to the model, and must stay visible in the attempt count and cost ledger. The client setup
-> is implemented; the shared retry loop and live round-trip proof are still pending.
-
-Source: [Groq Python SDK retry documentation](https://github.com/groq/groq-python#retries),
-also checked against the installed SDK's default and constructor.
-
-## Why did you pin model versions instead of using the `-latest` aliases?
-
-> Because the ledger stores the string I passed, not the model that served the request. Two runs
-> a month apart under `gemini-flash-latest` would both log that name and be silently
-> incomparable — and comparability across runs is the entire point of the ledger.
->
-> I have direct evidence the aliases move: `gemini-flash-latest` and `gemini-3.7-flash` returned
-> the same 503 at the same moment, which is what an alias pointing at that model looks like from
-> outside.
->
-> It is the same discipline as stamping `run_tier` on every line. Any dimension that can change
-> the model under a fixed label has to be recorded, or averaged results quietly blend two
-> different configurations.
+[Gemini model naming](https://ai.google.dev/gemini-api/docs/models#model-version-name-patterns)

@@ -5,6 +5,14 @@ asked about it. Appended at session end, never reconstructed later.
 
 ## P0.3 — Groq client setup — 2026-08-31
 
+### Interview-note revision — 2026-08-31
+
+**Learned.** Interview answers need a mechanism and a trade-off; implementation progress belongs in the status and handoff files.
+**Surprised.** The alias answer treated matching server errors as proof of model identity, a conclusion the observation cannot establish.
+**Would be asked.** Explain why a failed network request, an invalid model answer, and a rejected schema call for different retry decisions.
+
+### Client-unit lesson
+
 **Learned.** `_groq_client()` creates a client only when called and caches it for connection reuse, with the trade-off that credential changes require refreshing settings and clearing the client cache.
 **Surprised.** Groq's installed SDK defaults to two retries for certain transport failures, so `max_retries=0` is necessary to prevent hidden resends beneath Sentinel's own retry and accounting layer ([SDK documentation](https://github.com/groq/groq-python#retries)).
 **Would be asked.** Why distinguish a transport retry, which resends after a network or service failure, from our planned parse retry, which requests a corrected answer after returned text fails validation?

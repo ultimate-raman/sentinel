@@ -72,8 +72,30 @@ has not replied, do not proceed.
 
 `docs/learning-log.md`, `docs/interview-prep.md` and `docs/what-didnt-work.md` are written
 **at the moment the lesson lands**, attached to the unit that produced it — not swept up in
-a documentation pass at session end. Write `interview-prep.md` entries unprompted; do not
-ask whether a lesson is worth recording.
+a documentation pass at session end. Capture interview-worthy lessons unprompted, updating
+an existing answer where possible; routine implementation work does not need its own entry.
+
+### Interview prep is for the completed project
+
+`docs/interview-prep.md` prepares the human to discuss the completed project. It is not a
+build diary or a handoff. Apply these rules when adding or revising answers:
+
+- Select important questions about mechanisms, design choices, alternatives, trade-offs,
+  and limitations. Do not turn every function, flag, or completed task into a question.
+- Explain how it works before defending the choice. Define unfamiliar terms briefly and
+  use a concrete example when a distinction would otherwise be unclear.
+- Keep the core answer concise; add only useful follow-up detail. Thirty seconds is a guide,
+  not a reason to omit the mechanism or fill an answer with slogans.
+- No "implemented", "pending", "next step", phase IDs, commit status, or session narration
+  inside interview answers. Those belong in `docs/STATUS.md` and `docs/agent-handoff.md`.
+- Completed-project framing does not permit invented results or claims of tests never run.
+  Explain the design and its limits; omit unsupported success claims instead of adding a
+  progress disclaimer. Keep measurements traceable and label hypothetical examples.
+- Evidence must support the specific claim: one response is not a universal property, and
+  matching errors do not prove identical causes. Put source links beside technical details,
+  outside the wording the human needs to memorise.
+- Prefer revising, merging, or deleting weak answers over adding more prose. Cut dramatic
+  anecdotes, repeated conclusions, and claims of correctness without a verification method.
 
 ### When something goes wrong mid-step
 
@@ -125,7 +147,7 @@ if two agents will write simultaneously, which you almost never do.
 | `docs/learning-log.md` | What did I learn, and what will I be asked? | Every session end, 3 sentences per step |
 | `docs/what-didnt-work.md` | What did I try that failed, and why? | **The day it fails.** Never reconstructed |
 | `docs/interview-defense.md` | §16, with placeholders replaced as numbers land | When a number lands |
-| `docs/interview-prep.md` | What do I *say* when asked how this was built? | When a lesson lands. **Spoken answers, ~30s each** |
+| `docs/interview-prep.md` | Can I explain the completed project's mechanisms and trade-offs in an interview? | When an interview-worthy lesson lands; concise answers with useful follow-ups, per §0 |
 | `docs/structured-outputs.md` | How is a model actually *forced* to emit a shape? | Reference. Read before touching a provider adapter |
 | `docs/session-contract.md` | How does this repo actually get its coordination rules followed? | Reference. Read once, for onboarding |
 | `docs/decisions/ADR-*.md` | Why is this choice the way it is? | At every irreversible choice |
@@ -159,7 +181,8 @@ these documents are output, not overhead.
 3. **`docs/STATUS.md`** — blockers and open questions. The one thing no tool can derive.
 4. **`docs/what-didnt-work.md`** — *the day something is abandoned*, never reconstructed.
 5. If a number landed, put it in `docs/interview-defense.md` over its placeholder. If a
-   *lesson* landed, add a short entry to `docs/interview-prep.md`.
+   *interview-worthy lesson* landed, revise or add a concise answer in `docs/interview-prep.md`
+   under §0's writing rules; do not add an entry merely because a unit was completed.
 6. From Phase 4 onward: `make cost-report` against the $50 ceiling.
 
 A session that ends without 1–3 has lost state. Do not skip them because the work felt small.

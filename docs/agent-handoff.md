@@ -18,6 +18,36 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-31 23:18 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — preparing the explicitly approved documentation commit and push; supersedes the 23:16 block's pending approval. No new implementation unit started.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, one retry for invalid output, and per-call cost records; this commit contains only interview notes and guidance.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`; all 54 tests and other gates passed after the documentation edits, and must pass again for this commit.
+- **In scope:** The six reviewed documentation files listed below. No runtime or schema changes.
+- **Done so far:** The human accepted the three rewritten interview answers and the notes instructions, and said "commit and push". Use a `docs: P0.3` subject; this does not complete the implementation step.
+- **Not done:** `_groq_complete`, `structured_call`, and the live P0.3 proof. This block precedes the approved documentation commit; inspect git for the resulting commit and remote state.
+- **Last error / blocker:** None. Commit and push are authorised for these documentation changes.
+- **Next step:** Explain and write `_groq_complete(...) -> RawCompletion` only, checking Groq's schema-mode support and error shapes first; retain the one-function teaching pace.
+- **Dirty files at checkpoint:** `AGENTS.md`, `docs/interview-prep.md`, `docs/STATUS.md`, `docs/learning-log.md`, `docs/what-didnt-work.md`, `docs/agent-handoff.md`.
+- **HEAD at checkpoint:** `efe986c` — before the approved documentation commit.
+
+## [2026-08-31 23:16 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — completed the human-requested revision of three interview answers and the notes instructions. This supersedes the 23:08 block; its approved client commit was pushed as `efe986c` before this separate documentation request.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, one retry for invalid output, and per-call cost records. The human explicitly scoped this turn to interview notes and their writing instructions; no implementation work advanced.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`; also run `uv run python scripts/sync_agent_docs.py --check`. Review the three revised answers for mechanisms, trade-offs, evidence, and absence of progress narration.
+- **In scope:** `docs/interview-prep.md` (intro and the three pasted sections), AGENTS.md's notes guidance, and required learning/status/handoff notes. AGENTS.md was changed only because the human explicitly requested updating the notes instructions; teaching pace and commit permissions are unchanged.
+- **Done so far:** Replaced the cost anecdote with calculation and verification limits, explained the difference between transport retries and correction of invalid output, and replaced the unsupported matching-503 claim with the reason model IDs matter to experiment comparisons. Notes now use completed-project framing without inventing results. Regenerated the instruction wrapper through its script; no wrapper change was needed.
+- **Not done:** No commit or push authorised for this new documentation edit. `_groq_complete`, `structured_call`, and the live P0.3 proof still remain; code is unchanged from `efe986c`.
+- **Last error / blocker:** None. Keep build progress in STATUS/handoff, not in interview answers. Do not generalise one response or an ambiguous error into a universal claim.
+- **Next step:** Review the documentation diff with the human and commit only on explicit approval; the next implementation unit remains `_groq_complete` under the one-function teaching pace.
+- **Dirty files at checkpoint:** `AGENTS.md`, `docs/interview-prep.md`, `docs/STATUS.md`, `docs/learning-log.md`, `docs/what-didnt-work.md`, `docs/agent-handoff.md`.
+- **HEAD at checkpoint:** `efe986c` — `wip: P0.3 cache Groq client and disable SDK retries` (committed and pushed before these edits).
+
 ## [2026-08-31 23:08 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Codex — preparing the approved client-unit commit and push. The human said "good to go, commit and push"; supersedes the 23:06 block's pending-response and pending-approval state. No new implementation unit started.

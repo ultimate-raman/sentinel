@@ -18,6 +18,10 @@
 3. **P0.4 — AGENT, after P0.3** — `spike/schema_conformance.py`, now a smoke round-trip plus ~20 calls on the weakest pair. **The keyword-portability worry is resolved and was misplaced** (see Done below): on `response_json_schema`, Gemini supports `prefixItems`, `$ref`/`$defs` and `additionalProperties` by name, so no P0.2 schema needs changing. The live issue is instead **`maxLength`**, which no Gemini schema field supports — the 400-char observation cap is enforced only by Pydantic on return, so part of P0.4's retry rate is that one field and must not be read as model quality
 
 ## Done
+- **Interview-note revision (2026-08-31).** At the human's request, rewrote the cost, retry,
+  and model-pinning answers and updated AGENTS.md's notes guidance: completed-project interview
+  framing, clear mechanisms and trade-offs, no progress narration or unsupported claims.
+  No runtime changes; the human accepted the revision and authorised its commit and push.
 - **ADR-008: the Gemini model ladder is pinned (2026-08-26).** Every model id the repo contained
   was dead — all three `prices.py` rows (`gemini-2.5-*`) return **404**, retired to new accounts
   *inside this project's lifetime*, while still appearing in `models.list()`. Probing every rung

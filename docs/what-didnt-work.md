@@ -313,3 +313,10 @@ checks and checkpoint scaffold both ran successfully without changing the enviro
 LF/CRLF line endings inserted by the patch in `llm.py`; Ruff normalized that file, and the
 documentation edits were aligned with their original endings while preserving unchanged
 lines, including the older handoff blocks, byte for byte.
+
+## Interview answers became progress reports — 2026-08-31
+
+The human rejected three answers that mixed status updates, dramatic anecdotes, and weak
+evidence with too little explanation. Replaced them with cost calculation and its limits,
+failure-specific retry decisions, and model pinning as experiment control; removed the
+matching-503 inference. Updated AGENTS.md's notes guidance at the human's explicit request.
