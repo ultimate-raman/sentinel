@@ -115,7 +115,8 @@ LangGraph                 orchestration, state, checkpointing, HITL interrupts
 LangChain core            model bindings, tool decorator
 FastMCP                   6 MCP servers
 Pydantic                  structured outputs, fault manifest schema
-Gemini (Google AI Studio) the whole main path — tiered Flash-Lite / Flash / Pro by node
+Gemini (Google AI Studio) the whole main path — tiered Flash-Lite / Flash / Pro by node,
+                          pinned to explicit ids by ADR-008
 Groq                      the judge, and only the judge — a different family (§8.4)
 ```
 
@@ -1262,17 +1263,37 @@ Config-driven (`agent/routing.py`). **Validated by the Phase 0 spike** — do no
 | Node | Tier | Rationale |
 |---|---|---|
 | Guardrail | small/local | Classification, no reasoning |
-| Triage | Gemini Flash-Lite *(pending Phase 0)* | Fast, cheap, mostly classification |
-| Investigators | Gemini Flash | Tool use, moderate reasoning |
-| Aggregator | mid-tier | Merging and dedup |
+| Triage | `gemini-3.5-flash-lite` | Fast, cheap, mostly classification |
+| Investigators | `gemini-3.6-flash` | Tool use, moderate reasoning |
+| Aggregator | `gemini-3.6-flash` | Merging and dedup |
 | Grounding validator | small/local | Deterministic checks + light LLM |
-| Hypothesis ranker | Gemini Pro | The hard reasoning step |
-| Remediation planner | Gemini Pro | Correctness matters most |
+| Hypothesis ranker | `gemini-3.1-pro-preview` | The hard reasoning step |
+| Remediation planner | `gemini-3.1-pro-preview` | Correctness matters most |
 | LLM judge (eval only) | **Groq (Llama)** | Must differ from ranker's family — §8.4 |
+
+**The ids above are pinned, never the `-latest` aliases ([ADR-008](decisions/ADR-008-pinned-gemini-model-ladder.md)).**
+The ledger records the string sent rather than the model that served the request, so an alias that
+retargets makes two runs incomparable under one label. Each id was chosen by *calling* it: the
+`gemini-2.5-*` family this section previously named was retired to new accounts mid-project and
+returns 404, and it appears in `models.list()` regardless — so a model id is treated as a
+measurement with a shelf life, re-probed rather than trusted.
 
 Measure the frontier: all-Pro, all-Flash, tiered, all-Flash-Lite. Target: *~60% cost reduction for
 a small accuracy loss.* Record schema conformance per *tier* alongside — if tiering costs 2% parse
 failures, that belongs in the trade-off table.
+
+**Caveat on the all-Pro arm (ADR-008).** The free tier has no Pro quota — `gemini-3.1-pro-preview`
+returns 429 until billing is enabled — so three of the four arms are runnable in development and
+all-Pro is not. Any frontier reported before billing is on covers the bottom two rungs only, and
+must say so rather than implying a three-rung frontier was measured.
+
+**Reasoning tokens are billed output and are reported separately.** On the Flash and Pro rungs
+Gemini returns them in `thoughts_token_count`, outside `candidates_token_count`; one measured
+triage-sized call on Flash spent 151 candidate tokens against 1398 thinking tokens. Cost per node
+is therefore not readable from the visible response length, and any routing conclusion drawn from
+output size rather than from the ledger will be wrong by roughly an order of magnitude on the
+thinking rungs. Flash-Lite reports zero thinking tokens, so this does not show up in cheap-path
+testing at all.
 
 ---
 

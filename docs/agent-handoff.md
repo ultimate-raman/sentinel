@@ -18,6 +18,61 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-31 22:57 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Claude Code — stopped at a unit boundary, awaiting a commit go-ahead. **Supersedes the 00:52 block below**, whose "Next step" (write the Gemini adapter) is now done and whose model assumptions are superseded by ADR-008.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make verify` (green as of this block: 54 tests, lint, format, drift). `tests/test_llm.py` does not exist yet — creating it is part of what remains.
+- **In scope:** `sentinel/common/llm.py` and `tests/test_llm.py`. Import the schemas from `agent/schemas.py` — do **not** redefine them; P0.3 is the transport, not the contract. Every call goes through `sentinel/common/ledger.py` with a real `node` (no default, on purpose). **Widened once, with explicit human authorisation** ("select whatever works and change specifications/docs accordingly") to settle the model ladder in ADR-008 and sweep it through `SPEC.md`, `prices.py`, ADR-007 and `tests/test_ledger.py`. That widening is closed — do not treat it as standing permission.
+- **Done so far:**
+  - **`_gemini_complete` written and verified against a live endpoint.** `Evidence` round-trips on
+    `response_json_schema` — confirming from a real response, not from docs, that `prefixItems`
+    (the `timestamp_window` 2-tuple), `$ref`/`$defs` and `additionalProperties: false` are all
+    accepted. **No P0.2 schema needs changing for Gemini.**
+  - **Error classification is 400-only and deliberately coarse.** Every non-400 `ClientError`
+    re-raises untouched; any 400 becomes `SchemaRejectedError` carrying Google's message verbatim.
+    Proven in practice on the first call: a 404 for an unavailable model propagated as itself
+    rather than being mislabelled a schema rejection. Rejected the alternative — string-matching
+    Google's error prose — as more precise but silently wrong the day Google rewords a message.
+  - **Token accounting sums `candidates_token_count` + `thoughts_token_count`.** Measured: a
+    triage-sized Flash call returned **151 candidate + 1398 thinking** tokens. Reading only the
+    obvious field under-reports **10.3x**, and Flash-Lite reports zero thoughts — so cheap-path
+    testing would have agreed with the wrong implementation indefinitely.
+  - `_gemini_client()` is `lru_cache`d for connection reuse; documented trade-off is that the key
+    is read once per process.
+  - **ADR-008 written and swept** — model ladder pinned to `gemini-3.5-flash-lite` →
+    `gemini-3.6-flash` → `gemini-3.1-pro-preview`, verified by calling. Every id the repo
+    previously held (`gemini-2.5-*`) returns 404. Touched `SPEC.md` §10 + toolchain box,
+    `prices.py`, ADR-007's header (amended, reasoning unedited), `tests/test_ledger.py`,
+    `STATUS.md`. Notes written to `learning-log.md`, `what-didnt-work.md`, `interview-prep.md`.
+- **Not done:**
+  - **`_groq_complete`.** Nothing about Groq has been written or tested yet.
+  - **`structured_call` itself** — dispatch on a `"provider:model"` id, parse, **retry exactly
+    once** feeding the error back, then ledger. The retry count must stay separable from the first
+    attempt or P0.4 cannot report retry-to-success. The loop must catch the two retryable failures
+    **by name** so `SchemaRejectedError` propagates structurally rather than via an `if`.
+  - `tests/test_llm.py`. **Decided: live calls against the free tier, skipped when a credential is
+    absent** — a mocked round-trip proves only that our parser works, and the proof line says
+    "round-trip through both providers". Note the Pro rung cannot be part of that test (429).
+  - **Nothing is committed.** All of the above is in the working tree only.
+- **Last error / blocker:** none. Two non-blocking facts: `gemini-3.7-flash` (current latest) returns **503** on every probe so far and is deliberately unused; the **Pro rung has no free-tier quota** (429), so it cannot be exercised until billing is enabled.
+- **Next step:** write `_groq_complete(...) -> RawCompletion` in `llm.py`, mirroring `_gemini_complete` — `groq` SDK (already installed), schema passed via `response_format={"type": "json_schema", ...}`, token counts off `usage`, and a `SchemaRejectedError` raised from **Groq's own 400 shape**, which differs from Google's. Read `_gemini_complete`'s error-classification comment first: the 400-only rule and the deliberate choice not to string-match vendor prose should carry over, but the exception class Groq raises does not.
+- **Dirty files at checkpoint:**
+  - `M PROGRESS.md`
+  - `M docs/SPEC.md`
+  - `M docs/STATUS.md`
+  - `M docs/decisions/ADR-007-one-api-per-role.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `M docs/what-didnt-work.md`
+  - `M sentinel/common/llm.py`
+  - `M sentinel/common/prices.py`
+  - `M tests/test_ledger.py`
+  - `?? docs/decisions/ADR-008-pinned-gemini-model-ladder.md`
+- **HEAD at checkpoint:** `5ce20a8` docs: add visual companion with flowcharts
+
 ## [2026-08-26 00:52 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Claude Code — stopped at a unit boundary. **Supersedes the 23:20 block below, whose "Next step" names the wrong Gemini SDK field.** Read this one.

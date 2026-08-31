@@ -75,14 +75,26 @@ PRICES: dict[str, Price] = {
     "groq:llama-3.3-70b-versatile": Price(0.59, 0.79, _GROQ),
     "groq:llama-4-scout": Price(0.11, 0.34, _GROQ),
     "groq:llama-4-maverick": Price(0.50, 0.77, _GROQ),
-    # --- Gemini: the whole main path (ADR-007) ----------------------------
+    # --- Gemini: the whole main path (ADR-007), pinned by ADR-008 ---------
     # PLACEHOLDER RATES. These are not quoted from the pricing page yet and must
     # be replaced at P0.5 before any cost figure is published. They are present
     # rather than absent so the ceiling has something to enforce against; a
     # wrong-but-flagged number is recoverable, a silent hole is not.
-    "gemini:gemini-2.5-pro": Price(1.25, 10.00, _GEMINI),
-    "gemini:gemini-2.5-flash": Price(0.30, 2.50, _GEMINI),
-    "gemini:gemini-2.5-flash-lite": Price(0.10, 0.40, _GEMINI),
+    #
+    # The ids are pinned, never the `-latest` aliases (ADR-008). This table
+    # records what a call COST, and an alias that silently retargets makes two
+    # runs under one label incomparable -- the same failure `run_tier` stamping
+    # exists to prevent, entering through a different door.
+    #
+    # The previous rows named the `gemini-2.5-*` family. Every one of them
+    # returned 404 NOT_FOUND on first live use -- retired to new accounts inside
+    # this project's lifetime. They are deleted rather than kept as legacy rows
+    # because no ledger line ever referenced them: nothing had called a Gemini
+    # model until P0.3, which is exactly why three dead ids survived a repo-wide
+    # ADR-007 sweep and a green `make verify`.
+    "gemini:gemini-3.1-pro-preview": Price(1.25, 10.00, _GEMINI),
+    "gemini:gemini-3.6-flash": Price(0.30, 2.50, _GEMINI),
+    "gemini:gemini-3.5-flash-lite": Price(0.10, 0.40, _GEMINI),
     # --- Free tiers ---------------------------------------------------------
     # Priced at zero DELIBERATELY and by name, never by falling through to the
     # unknown-model path. A $0 entry here means "this call really is free";

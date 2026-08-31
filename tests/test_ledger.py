@@ -59,7 +59,7 @@ def test_run_tier_is_stamped_on_every_line(tmp_path: Path) -> None:
 
 def test_free_tier_is_priced_zero_explicitly_not_by_omission(tmp_path: Path) -> None:
     """$0 must mean 'verified free', never 'nobody checked'."""
-    line = _fake_call(tmp_path / "costs.jsonl", provider="gemini-free", model="gemini-2.5-flash")
+    line = _fake_call(tmp_path / "costs.jsonl", provider="gemini-free", model="gemini-3.6-flash")
     assert line["usd"] == 0.0
     assert line["price_source"] != "UNKNOWN"
     assert "free tier" in line["price_source"]
@@ -73,8 +73,8 @@ def test_the_same_model_costs_money_on_the_paid_tier(tmp_path: Path) -> None:
     the *provider* string -- `gemini-free` vs `gemini` -- and getting that wrong
     silently reports a real bill as $0. This test is the tripwire for that.
     """
-    free = _fake_call(tmp_path / "free.jsonl", provider="gemini-free", model="gemini-2.5-flash")
-    paid = _fake_call(tmp_path / "paid.jsonl", provider="gemini", model="gemini-2.5-flash")
+    free = _fake_call(tmp_path / "free.jsonl", provider="gemini-free", model="gemini-3.6-flash")
+    paid = _fake_call(tmp_path / "paid.jsonl", provider="gemini", model="gemini-3.6-flash")
     assert free["usd"] == 0.0
     assert paid["usd"] > 0.0
 

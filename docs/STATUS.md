@@ -1,7 +1,7 @@
 # STATUS
 
 **Phase:** F (Foundations) — complete but untagged; Phase 0 underway
-**Current step:** P0.3 (agent work, IN PROGRESS — seam + `SchemaRejectedError` written; Gemini adapter next)
+**Current step:** P0.3 (agent work, IN PROGRESS — Gemini adapter written and verified live; ADR-008 pinned the model ladder; `_groq_complete` and `structured_call` next)
 **Read first:** [`AGENTS.md`](../AGENTS.md) — the session contract, tool-agnostic
 **Source spec:** [`docs/SPEC.md`](SPEC.md) · **Ladder:** [`docs/GRANDPLAN.md`](GRANDPLAN.md) · **Checkboxes:** [`PROGRESS.md`](../PROGRESS.md)
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
@@ -18,6 +18,27 @@
 3. **P0.4 — AGENT, after P0.3** — `spike/schema_conformance.py`, now a smoke round-trip plus ~20 calls on the weakest pair. **The keyword-portability worry is resolved and was misplaced** (see Done below): on `response_json_schema`, Gemini supports `prefixItems`, `$ref`/`$defs` and `additionalProperties` by name, so no P0.2 schema needs changing. The live issue is instead **`maxLength`**, which no Gemini schema field supports — the 400-char observation cap is enforced only by Pydantic on return, so part of P0.4's retry rate is that one field and must not be read as model quality
 
 ## Done
+- **ADR-008: the Gemini model ladder is pinned (2026-08-26).** Every model id the repo contained
+  was dead — all three `prices.py` rows (`gemini-2.5-*`) return **404**, retired to new accounts
+  *inside this project's lifetime*, while still appearing in `models.list()`. Probing every rung
+  with a real `Evidence` call settled it: **`gemini-3.5-flash-lite` → `gemini-3.6-flash` →
+  `gemini-3.1-pro-preview`**, pinned ids, never the `-latest` aliases (the ledger records the
+  string sent, so a moving alias makes two runs incomparable under one label). Three failure codes
+  were distinguished and mean different things: **404** entitlement, **429** quota, **503** load.
+  `gemini-3.7-flash` is the current latest and is **not** used — 503 on two probes 20 min apart.
+  Swept through `SPEC.md` §10 and the toolchain box, `prices.py`, and ADR-007's header (amended,
+  reasoning left unedited). **New standing rule: a model id enters this repo only after a
+  successful call to it**, never from a listing or a docs page
+- **The free tier has no Pro quota — ADR-007 qualified (2026-08-26).** `gemini-3.1-pro-preview`
+  and `gemini-pro-latest` both return 429. dev→final is still a billing change rather than a
+  vendor change, but the top rung is **unexercisable until billing is enabled**, so §10's all-Pro
+  ablation arm cannot run before then and any frontier reported now covers the bottom two rungs
+  only. Recorded in SPEC §10 and in ADR-007's amendment note
+- **Reasoning tokens are billed output and reported outside `candidates_token_count` (2026-08-26).**
+  Measured: one triage-sized call on Flash returned **151 candidate + 1398 thinking** tokens.
+  Reading the obvious field alone would under-report that call **10.3x** — and Flash-Lite reports
+  zero thinking tokens, so every cheap-path development run would have confirmed the wrong
+  implementation. `_gemini_complete` sums both
 - **Gemini's schema field settled (2026-08-26).** `response_json_schema`, **not** `response_schema`. The two are mutually exclusive: the latter is a restricted OpenAPI 3.0 subset, the former takes JSON Schema — which is what `model_json_schema()` emits. Both require `response_mime_type="application/json"` alongside; omitting it is a silent no-op that returns unconstrained prose with no error. **`maxLength` is unsupported on both**, making P0.2's 400-char cap a return-side Pydantic check rather than a sampling constraint
 - **The seam contract amended (2026-08-26).** An adapter returns raw text plus token counts **and** raises `SchemaRejectedError` on an outright refusal — the one irreducibly vendor-specific question, since Google's and Groq's 400 shapes differ. Rule: *the adapter owns every question whose answer is vendor-specific, and nothing whose answer is not.* Swept through `llm.py`, `structured-outputs.md`, `GRANDPLAN.md` P0.3 and `interview-prep.md`
 - **F0 (keys) — 2026-08-25.** Credentials in `.env`; `make check-keys` exits 0 with `Ready. run_tier=dev`. **Phase F has nothing technical outstanding — it needs only the `v0.0-foundations` tag**

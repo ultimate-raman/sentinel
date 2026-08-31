@@ -249,3 +249,40 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > Part of my retry rate is one known unenforced field, not a model that can't follow
 > instructions. Constrained decoding guarantees an object of the right shape. It doesn't
 > guarantee the values inside satisfy every predicate you attached to them.
+
+## How do you know your cost tracking is accurate?
+
+> Because I checked what the provider actually reports, rather than reading the field with the
+> obvious name.
+>
+> Gemini returns three token counts: prompt, candidates, and thoughts. Reasoning tokens are
+> billed at the output rate but reported *outside* `candidates_token_count`. So the intuitive
+> implementation — output equals candidates — under-reports every call to a thinking model.
+>
+> I measured it: one small triage call to Flash came back with 151 candidate tokens and 1398
+> thinking tokens. Reading only the candidates field would have logged 151 instead of 1549. A
+> ten-fold under-report, on the number my $50 ceiling is enforced from.
+
+**Why that bug would have survived testing.**
+
+> Flash-Lite reports zero thinking tokens. All my cheap development traffic would have agreed
+> perfectly with the naive implementation, and the error would have appeared only once the
+> expensive nodes went live — which is precisely when the budget matters and precisely when
+> nobody re-derives their token accounting.
+>
+> The general version: a metric that is correct on your cheap path and wrong on your expensive
+> path is worse than one that is wrong everywhere, because nothing ever contradicts it.
+
+## Why did you pin model versions instead of using the `-latest` aliases?
+
+> Because the ledger stores the string I passed, not the model that served the request. Two runs
+> a month apart under `gemini-flash-latest` would both log that name and be silently
+> incomparable — and comparability across runs is the entire point of the ledger.
+>
+> I have direct evidence the aliases move: `gemini-flash-latest` and `gemini-3.7-flash` returned
+> the same 503 at the same moment, which is what an alias pointing at that model looks like from
+> outside.
+>
+> It is the same discipline as stamping `run_tier` on every line. Any dimension that can change
+> the model under a fixed label has to be recorded, or averaged results quietly blend two
+> different configurations.

@@ -1,8 +1,26 @@
 # ADR-007: One API per role; the free-to-paid switch is billing, not code
 
-**Status:** accepted — supersedes ADR-006
+**Status:** accepted — supersedes ADR-006; **amended by
+[ADR-008](ADR-008-pinned-gemini-model-ladder.md)** (2026-08-26)
+
 **Date:** 2026-08-25
 **Step:** P0.3
+
+> **Amendment, ADR-008.** This ADR located cost tiering inside one Gemini family —
+> "Flash-Lite → Flash → Pro" — without naming model ids. The ids the repo supplied by
+> implication (`gemini-2.5-*`) were retired to new accounts and return 404 on first live use, so
+> ADR-008 pins the ladder to `gemini-3.5-flash-lite` → `gemini-3.6-flash` →
+> `gemini-3.1-pro-preview`, verified by calling.
+>
+> ADR-008 also **qualifies one claim below.** The reasoning that dev→final is a billing change
+> rather than a vendor change stands. But the free tier has **no Pro quota at all** (429), so the
+> top rung is not merely cheaper in development — it is unexercisable until billing is enabled,
+> and the all-Pro arm of §10's routing ablation cannot be run before then. That consequence is
+> not stated anywhere in the text below, and it is the kind of thing better found here than
+> during a scored run.
+>
+> Nothing below is edited. The argument for two providers, for one API per role, and for
+> `run_tier` recording billing state is unaffected by a model family being retired.
 
 ## Context
 

@@ -256,3 +256,45 @@ question the apparatus answers. "Which provider handles our schemas best?" is co
 shopping — it only has an answer if you build the thing that answers it. "Do our schemas work on
 the API we chose?" is answered by a ten-minute schema edit. Same subject, wildly different cost,
 and the wrong one had been sitting in an accepted ADR for a day without anyone noticing.
+
+---
+
+## The model ids in `prices.py` cannot be called (2026-08-26, P0.3)
+
+**What was tried.** The first live Gemini call used `gemini-2.5-flash-lite` — chosen because it
+is the cheapest row in `sentinel/common/prices.py`, which names `gemini-2.5-pro`,
+`gemini-2.5-flash` and `gemini-2.5-flash-lite`.
+
+**What happened.** `404 NOT_FOUND` — *"This model models/gemini-2.5-flash-lite is no longer
+available to new users. Please update your code to use models/gemini-3.5-flash-lite."* The model
+is nonetheless listed by `client.models.list()` on the same key.
+
+**Diagnosis.** Two distinct mistakes, and only the first is Google's.
+
+The listing endpoint returns the model catalogue; entitlement to call a model is a property of
+the account, and a key issued after a model's new-user cutoff cannot call it even though it
+still appears. So a listing is not a callability check, and code that selects a model by
+scanning one selects from the wrong set.
+
+The second is ours: `prices.py` was written as a price table and quietly became the project's
+list of *which models exist*. Nothing verified that its rows were reachable, because until this
+call nothing had ever called one. A price table whose keys nobody can invoke prices nothing.
+
+**Widened by probing the rest.** Calling every candidate rung, rather than only the one that
+failed, turned one dead model into three and produced a second finding the single failure had
+hidden: **`404`, `429` and `503` mean three different things and only one is permanent.** All of
+`gemini-2.5-*` returns 404 — the account may never call it. Both Pro rungs return 429 — the
+model exists, this tier has no quota. `gemini-3.7-flash` returns 503 — busy. A reasonable person
+reading only "the model didn't work" would have retired a family that is merely under load, and
+would have concluded the Pro tier was unavailable when it is only unpaid.
+
+**Resolution.** The adapter is fine and needed no change — `gemini-3.5-flash-lite` works, and
+the 404 correctly propagated instead of being classified as a schema rejection. Left open, not
+silently patched: the three `gemini-2.5-*` rows and the Flash-Lite/Flash/Pro tiering that
+ADR-007 and SPEC §10 both name are written against a family this account cannot reach. That is
+a spec-level question about which family the main path runs on, so it belongs to a decision and
+an ADR, not to a find-and-replace inside a step about transport. Recorded in `STATUS.md`.
+
+**The general lesson.** A constant that has never been executed is a guess with good formatting.
+These had survived a `make verify` and several sweeps precisely because a price table is data,
+and data is not exercised by tests that only check the code around it.

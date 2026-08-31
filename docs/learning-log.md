@@ -465,3 +465,71 @@ means reading a 400 in that vendor's error format, which differs per vendor. The
 gives: **the adapter owns every question whose answer is vendor-specific, and nothing whose
 answer is not.** "Did this endpoint refuse my schema?" qualifies; "should I retry?" and "what
 did that cost?" do not.
+
+---
+
+## P0.3 — the Gemini adapter, live
+
+**Verified, not assumed.** The first live call round-tripped `Evidence` on
+`response_json_schema`, and `timestamp_window` came back as a genuine two-element array —
+`prefixItems`, `$ref`/`$defs` and `additionalProperties: false` all accepted by the endpoint.
+The previous entry claimed this from documentation. It is now claimed from a response.
+
+**`models.list()` is not a callability check.** `gemini-2.5-flash-lite` appears in the listing
+for this key and returns `404 NOT_FOUND` from `generate_content`: *"no longer available to new
+users"*. Listing reflects the model catalogue; callability reflects the account's entitlement,
+and the two are different questions. Anything that picks a model from a listing is picking from
+the wrong set.
+
+**A 404 proved the error classification before any 400 did.** The adapter re-raises every
+non-400 `ClientError` untouched, so the unavailable-model error surfaced as itself rather than
+as `SchemaRejectedError`. That is the more valuable half of the classification to get right: a
+wrong "your schema is fine" sends nobody anywhere, but a wrong "your schema was rejected" sends
+a reader into `agent/schemas.py` to hunt a bug that is not there.
+
+**Reasoning tokens are billed as output and reported outside `candidates_token_count`.** On the
+thinking models Google returns them in `thoughts_token_count` instead. Summing only the
+candidates field under-reports cost by the whole thinking budget — silently, and by the largest
+margin on exactly the hard incidents where the model thinks longest. The adapter adds the two.
+
+**The thinking-token split, measured (2026-08-26).** One identical `Evidence` call, same prompt:
+
+| model | prompt | candidates | thoughts | total | latency |
+|---|---|---|---|---|---|
+| `gemini-3.5-flash` | 44 | 151 | **1398** | 1593 | 6.5 s |
+| `gemini-3.5-flash-lite` | 44 | 220 | 0 | 264 | 1.4 s |
+
+Reasoning is **90% of Flash's billed output**, and Flash-Lite does not think at all. Reading
+`candidates_token_count` alone would have logged 151 tokens for a call that cost 1549 — and
+because the cheap model reports zero thoughts, every development run would have confirmed the
+wrong implementation. **A metric that is right on the cheap path and wrong on the expensive path
+is worse than one that is wrong everywhere**, because nothing ever contradicts it.
+
+The same table is also the routing argument Phase 4 is built on, arriving earlier than expected:
+between two rungs of one family, a trivial call differs 6x in billed output and 4.6x in latency.
+
+**Free-tier entitlement is per-model, and three different failures say three different things.**
+Probing every candidate rung: `404` = the account may never call this model (all of
+`gemini-2.5-*`, despite appearing in `models.list()`); `429` = the model exists but this tier has
+no quota (both Pro rungs); `503` = transient load (`gemini-3.7-flash`). Only the first is
+permanent, and only the second is about billing. Collapsing them into "model didn't work" would
+have retired a family that is merely busy.
+
+**`gemini-flash-latest` and `gemini-3.7-flash` returned the same 503 in the same second** — what
+an alias resolving to that model looks like from outside. An alias is a moving target the ledger
+cannot see: it records the string sent, so two runs months apart both read `gemini-flash-latest`
+and are silently incomparable. Same discipline as stamping `run_tier` on every line.
+
+**The test suite caught the model-id change, but could not have caught the model-id *rot*.**
+Repointing `prices.py` broke `tests/test_ledger.py`, which hardcoded `gemini-2.5-flash` as a
+known-priced model — a good failure, caught in seconds. But that test had been passing happily
+for days *while the id was already dead*, because it only ever asserts that a price row resolves,
+and a row resolves whether or not the model behind it can be called. The suite verifies internal
+consistency between two files that agree with each other and are both wrong.
+
+Nothing in `make verify` can close that gap, because the missing assertion needs the network: the
+only way to know an id is live is to call it. Worth adding at P0.4/P0.5 — a check that every id
+named in SPEC §10's routing table exists as a `prices.py` key (offline, free) and a periodic live
+probe of the three rungs (online, ~3 calls). **The offline half is the cheaper 80%:** it catches
+the routing table and the price table drifting apart, which is how two of the three dead ids would
+have been noticed without spending anything.
