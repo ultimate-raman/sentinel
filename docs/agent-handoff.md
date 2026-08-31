@@ -18,6 +18,36 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-09-01 00:07 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — preparing the explicitly approved note correction, consolidation and instructions commit/push. Supersedes the 00:02 block's pending response/approval. No runtime implementation advanced.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, retry and cost accounting; this revision only addresses note clarity and the instructions governing it.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && uv run python scripts/sync_agent_docs.py && make checkpoint && make verify`; additionally reread the affected answers and check duplicate/contradictory explanations. Automated gates do not measure prose clarity.
+- **In scope:** AGENTS.md's notes guidance and `docs/interview-prep.md`, `docs/learning-log.md`, `docs/STATUS.md`, `docs/what-didnt-work.md`, and this handoff. Regenerate the CLAUDE.md pointer through its script only if needed.
+- **Done so far:** Applied the accepted Gemini sentence; merged overlapping schema/Pydantic explanations and removed conflicting claims. Strengthened the existing notes instructions to require searching before adding, concrete terms, small corrections and an editorial check. The human explicitly requested these instruction changes and authorised commit and push.
+- **Not done:** Shared dispatch, parse/retry/ledger code, durable adapter tests and the live P0.3 proof. This handoff precedes the approved documentation commit; inspect git for its result and remote state.
+- **Last error / blocker:** None. The earlier simplification omitted the actual rule types; the agent, not the human, owns checking that the revised notes are specific and coherent.
+- **Next step:** When implementation resumes, explain the shared caller's treatment of provider generation errors and unknown usage; inspect `ledger.py` first and retain the one-unit teaching pace.
+- **Dirty files at checkpoint:** The six authored files listed under In scope; no runtime changes.
+- **HEAD at checkpoint:** `5ea7246` — `wip: P0.3 add Groq JSON-mode completion adapter`.
+
+## [2026-09-01 00:02 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — simplified the schema-enforcement interview answer at the human's request. No implementation unit started; supersedes the earlier commit-preparation block.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, retry and cost accounting. This turn changes only the explanation and attached notes.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`; review the simplified answer for the distinction between provider enforcement and local validation.
+- **In scope:** `docs/interview-prep.md`, `docs/learning-log.md`, `docs/STATUS.md`, and this handoff.
+- **Done so far:** Defined schema in plain language, separated generation-time checks from return-time validation, retained the Groq/Gemini difference and a 400-character example, and removed API-field details from the interview answer. Checked the distinction against official provider documentation. The prior adapter unit was committed and pushed as `5ea7246`.
+- **Not done:** Human response and commit approval for this documentation revision. Shared dispatch, parse/retry/ledger code, durable adapter tests and the live P0.3 proof remain unchanged.
+- **Last error / blocker:** None. The earlier answer mixed implementation details into the core explanation and confused the reader; this revision addresses that presentation problem.
+- **Next step:** Let the human respond to the simpler explanation; do not advance implementation as part of this documentation request.
+- **Dirty files at checkpoint:** The four documentation files listed under In scope.
+- **HEAD at checkpoint:** `5ea7246` — `wip: P0.3 add Groq JSON-mode completion adapter`.
+
 ## [2026-09-01 00:00 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Codex — preparing the explicitly approved Groq adapter commit and push. Supersedes the 23:22 block's pending approval; no new implementation unit started.

@@ -72,8 +72,14 @@ has not replied, do not proceed.
 
 `docs/learning-log.md`, `docs/interview-prep.md` and `docs/what-didnt-work.md` are written
 **at the moment the lesson lands**, attached to the unit that produced it — not swept up in
-a documentation pass at session end. Capture interview-worthy lessons unprompted, updating
-an existing answer where possible; routine implementation work does not need its own entry.
+a documentation pass at session end. Capture interview-worthy lessons unprompted; routine
+implementation work does not need its own entry.
+
+**Read before adding.** Search the existing notes for the topic and read the matching sections.
+Update or merge into the existing explanation by default; create a new answer only for a
+distinct question. Remove superseded or contradictory wording on that topic in the same edit.
+Keep one maintained explanation and link to it where needed, rather than repeating it with
+different wording. Preserve dated evidence and never rewrite append-only handoff history.
 
 ### Interview prep is for the completed project
 
@@ -82,10 +88,14 @@ build diary or a handoff. Apply these rules when adding or revising answers:
 
 - Select important questions about mechanisms, design choices, alternatives, trade-offs,
   and limitations. Do not turn every function, flag, or completed task into a question.
-- Explain how it works before defending the choice. Define unfamiliar terms briefly and
-  use a concrete example when a distinction would otherwise be unclear.
-- Keep the core answer concise; add only useful follow-up detail. Thirty seconds is a guide,
-  not a reason to omit the mechanism or fill an answer with slogans.
+- Explain what happens, who does it, and when before defending the choice. Define unfamiliar
+  terms briefly. Name the concrete things involved: write "required fields, data types and
+  allowed values", not just "supported schema rules". Do not make the reader ask "which
+  rules?", "what kind?" or "how?" to understand the main claim.
+- Keep the core answer concise without replacing useful detail with vague categories.
+  Prefer a few specific words or one short example to another paragraph. API field names,
+  library internals and edge cases belong in a follow-up or technical reference unless they
+  are needed to answer the question. Thirty seconds is a guide, not a word-count target.
 - No "implemented", "pending", "next step", phase IDs, commit status, or session narration
   inside interview answers. Those belong in `docs/STATUS.md` and `docs/agent-handoff.md`.
 - Completed-project framing does not permit invented results or claims of tests never run.
@@ -94,8 +104,18 @@ build diary or a handoff. Apply these rules when adding or revising answers:
 - Evidence must support the specific claim: one response is not a universal property, and
   matching errors do not prove identical causes. Put source links beside technical details,
   outside the wording the human needs to memorise.
-- Prefer revising, merging, or deleting weak answers over adding more prose. Cut dramatic
-  anecdotes, repeated conclusions, and claims of correctness without a verification method.
+- Cut dramatic anecdotes, decorative analogies, repeated conclusions, and claims of
+  correctness without a verification method. Do not substitute a slogan for a mechanism.
+- When the human corrects wording, make the smallest edit that resolves the confusion and
+  reconcile related duplicates; do not rewrite unrelated parts or add another answer.
+
+**The agent owns the editorial check.** Before presenting notes or committing them, reread
+the complete affected answers without relying on chat context. Check that the question is
+answered directly, terms and examples are concrete, provider differences and limits remain
+accurate, and related sections neither duplicate nor contradict the answer. Inspect the diff
+for unnecessary additions. Fix these problems yourself; the human is not the copy editor.
+`make verify` checks code and file consistency, not clarity or truth of prose. This reading
+check is required in addition to the automated gates; do not claim those gates enforce it.
 
 ### When something goes wrong mid-step
 

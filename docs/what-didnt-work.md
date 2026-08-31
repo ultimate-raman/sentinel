@@ -327,3 +327,9 @@ The human rejected three answers that mixed status updates, dramatic anecdotes, 
 evidence with too little explanation. Replaced them with cost calculation and its limits,
 failure-specific retry decisions, and model pinning as experiment control; removed the
 matching-503 inference. Updated AGENTS.md's notes guidance at the human's explicit request.
+
+**Follow-up — 2026-09-01.** The schema answer first overloaded the reader with API details,
+then replaced them with "supported schema rules" without naming the rules. Existing sections
+also repeated or contradicted the explanation. Named required fields, data types and allowed
+values, merged overlapping explanations, and strengthened the existing notes instructions:
+search first, revise in place, check concrete wording and consistency before presenting.

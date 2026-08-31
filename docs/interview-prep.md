@@ -41,13 +41,9 @@ Primary docs: Claude Code loads `CLAUDE.md`. Ours imports `AGENTS.md`. Don't tru
 
 ## The schema is the prompt
 
-**Q. You're using Pydantic for structured output. What's the non-obvious part?**
-
-> That the schema isn't validation you run afterwards — it's the grammar the model is forced to decode into. So the question for every constraint is whether it *reaches the provider*, not whether Pydantic enforces it.
->
-> Our evidence objects cap `observation` at 400 characters. If that cap only fired on the response, we'd have already paid for the tokens we're rejecting — four investigators fan out in parallel into an additive reducer, so context growth is unbounded by construction and the cap is the only thing forcing summarization. So the tests assert `maxLength: 400` is present in the emitted JSON Schema, not just that a long string raises.
->
-> Same reasoning made root-cause class a closed 13-member enum. As a string, a model inventing a plausible-sounding class gives you a confident, unfalsifiable wrong answer. As an enum it's a parse error you can count — the hallucination rate falls out of the conformance run for free.
+For provider enforcement and local validation, see
+[Are your schema constraints actually enforced?](#are-your-schema-constraints-actually-enforced).
+The details below concern what the schema sends to the model.
 
 **If they push on Literal vs Enum.**
 They don't serialize the same. A `Literal` inlines as `enum` in the property; a Python `StrEnum` emits a `$ref` into `$defs`. `$ref` resolution is the thinner, more variable path across providers. So we used `Literal` for the small fixed sets with no behaviour attached, and kept the enum only where the vocabulary is genuinely shared with the fault catalog and the scorer — and if one schema fails conformance on a weaker provider, that's the first thing we'd look at.
@@ -57,16 +53,6 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > I put a note to the next engineer in a model's docstring — where the fields came from, which spec section. Then I actually printed the schema, and there it was as the `description`. Pydantic promotes docstrings into the emitted schema, so that note was 38% of that schema's payload, billed on every call, being read by the model as documentation. And it was the one schema our provider-routing decision was gated on, so it would have quietly skewed the number we were about to make a decision from.
 >
 > Rule now: docstrings are model-facing, `#` comments are agent-facing, and a test fails the build if a description exceeds 120 characters or mentions a spec section. The broader lesson is that green tests told me the schema was *correct*; only printing it told me what was *in* it.
-
-**If they ask "does the schema actually stop the model, or just ask nicely?"**
-
-> Neither, cleanly — and that gap is worth knowing rather than glossing over. Providers only
-> hard-enforce a subset of JSON Schema keywords. `maxLength: 400` in the schema is more like a
-> sign on the door than a wall: it tells the model the rule and shapes its output, but it's
-> Pydantic's own check on the response that actually guarantees the cap holds. So the honest
-> claim is "advisory going in, enforced coming back" — and measuring exactly where each
-> provider's advisory-vs-enforced line sits is a chunk of what the Phase 0 conformance spike is
-> for, instead of just assuming the schema is a contract.
 
 ---
 
@@ -98,106 +84,47 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 
 > By being strict about the seam. An adapter has one job: talk to its provider, return raw text and the provider's token counts. It doesn't parse, validate, retry, or write to the cost ledger — all of that is provider-independent, so it's written once, above the adapters.
 >
-> One exception: the adapter decides whether the API *refused the schema*, and raises a typed error if so. That's the one failure that must never retry, and recognising it means reading a 400 in that vendor's error format — Google's and Groq's look nothing alike. The rule is that the adapter owns every question whose answer is vendor-specific and nothing whose answer isn't. "Did this endpoint refuse my schema?" is one. "Should I retry?" and "what did that cost?" aren't.
+> Provider error formats also belong in the adapter. For example, Groq can return HTTP 400
+> after generating invalid JSON, so we preserve that error rather than mislabel it as a
+> rejected schema. The shared caller should not need to interpret each vendor's error format.
 >
 > The reason the discipline matters isn't tidiness, it's measurement. I run a conformance spike on how well a model holds a schema. If each adapter had its own retry rule and its own parse logic, the differences in the results table would partly be *my* inconsistencies rather than the model's. Keeping the adapters dumb is what makes the number mean something.
 
-**If they ask what's actually different between providers.**
-
-> The honest framing is that there are two separate jobs and people conflate them constantly. Pydantic is my *type* — it defines the shape and validates what comes back. It does not constrain the model at all. Forcing the model to emit that shape is the provider's job, and that's a spectrum.
->
-> Weakest is prompting — "reply in JSON", no guarantee. Then JSON mode, which guarantees valid JSON *syntax* but not your shape; an empty object satisfies it completely. Then Gemini's `responseSchema`, which is a restricted dialect — strong adherence, smaller language. Then OpenAI's strict mode, which compiles the schema to a grammar and masks illegal tokens during decoding. Then local runtimes with GBNF, where malformed JSON is unreachable rather than just unlikely.
->
-> Pydantic is the type; the strict-mode grammar is the muzzle. You want both, and you should never assume one is doing the other's job.
-
-**The part most people get wrong, including me at first.**
-
-> That "physically can't emit junk" applies to *shape*, not to every constraint. Even under constrained decoding only a subset of JSON Schema gets compiled into the grammar. My evidence objects cap `observation` at 400 characters — that cap is not in anyone's muzzle. It's advisory going in, and Pydantic's check on the way back is what actually makes it true.
->
-> So for every constraint I write, I need to know which of the two it is: enforced during decoding, or advisory-then-validated. Types, required keys and enum members are the first kind. Lengths, ranges and item counts are the second.
+The Groq/Gemini difference is covered in
+[Are your schema constraints actually enforced?](#are-your-schema-constraints-actually-enforced).
 
 ---
 
-## Pydantic can't do it alone — it has no way to send the flag
+## How does Pydantic fit into a model call?
 
 **Q. You're using Pydantic for structured outputs. Walk me through how that actually works.**
 
-> The thing worth saying first is that Pydantic does two jobs and neither one is the enforcement. It generates a JSON Schema from my class, and it validates whatever comes back. That's it. **It has no network layer — it never sees the API call.**
+> Pydantic is the Python library that defines our data rules and checks incoming data.
+> We write those rules once as a class. `model_json_schema()` turns them into a description
+> the provider can receive; `model_validate_json()` checks the returned text against the
+> same class and either produces a usable object or reports a validation error.
 >
-> The enforcement is a flag on the request. OpenAI wants `response_format` with `strict: true`; Gemini wants `response_schema` plus a JSON mime type. Different vendors, different key names, different dialects of schema accepted. Pydantic doesn't know any of that and can't set any of it.
->
-> So there's always a third thing in the middle, whether you notice it or not: the vendor's own SDK, or a common wrapper like Pydantic AI or LangChain, or code you wrote yourself. Something has to take `model_json_schema()`, put it in the right field of the right request, and turn the muzzle on.
+> The adapter, our function for talking to one provider, sends the request and returns raw
+> text and token counts. Pydantic does not send the request or select the provider's output
+> mode. Keeping the same class at both ends avoids maintaining two copies of the rules.
 
-**The failure mode this explains — worth having ready.**
+For what each provider enforces, see
+[Are your schema constraints actually enforced?](#are-your-schema-constraints-actually-enforced).
 
-> If nobody sets that flag, you're in "prompt and hope" mode. You asked for JSON in the system prompt, the model sampled freely, and Pydantic tells you *afterwards* that it failed. You've already paid for the tokens.
->
-> That's actually the tell I'd look for in a codebase. Regular `ValidationError`s on model output in production usually don't mean the model is bad — they mean nobody ever turned on the constrained decoding, and Pydantic is being used as a smoke alarm instead of a fireproof door.
+**Why use the provider libraries directly?**
 
-**If they ask which of the three you picked.**
+> A convenience library can combine sending, validation and retries into one call. We keep
+> those steps separate so our code can count each attempt and its reported token usage.
+> This lets us distinguish an answer that worked first time from one corrected after feedback.
+> The trade-off is maintaining the request settings and error handling for each provider.
+> It does not make the provider enforce stricter rules; the same request settings give the
+> same enforcement regardless of which library sends them.
 
-> The vendor SDKs directly, with a thin adapter per provider. Not a wrapper framework.
->
-> The reason is specific rather than ideological: my adapters have exactly one job — call the API, hand back raw text and the provider's token counts. Parse, retry and cost-ledger all sit above them, written once. Wrapper frameworks tend to own the retry loop, and the retry *is* my measurement — the decision gate I'm designing against reads "below 95% **after one retry**", so first-attempt and retry-recovered rates have to be reported separately, by code I can instrument. A framework that transparently retries also emits calls my cost ledger never sees, which silently understates spend.
->
-> So the rule I landed on is: build what you must measure, buy nothing that hides a number. For anything I'm *not* measuring, I'd reach for the wrapper without hesitation.
+**When diagnosing a rejected answer.**
 
-**If they ask you to walk the whole path end to end.** — the one-class-two-uses story
-
-> I write the shape once as a Pydantic class. That's just a Python type at that point; nothing has called a model.
->
-> Then `model_json_schema()` turns it into a dict — properties, types, required fields. That dict goes out on the request, in whatever field the vendor wants, with the strict flag set. That step is the muzzle; skip it and the model samples freely.
->
-> The adapter hands me back raw text and the provider's token counts. It doesn't parse and it doesn't retry — the only other thing it can do is raise, if the API refused the schema outright rather than answering.
->
-> Then `model_validate_json()` on that same class checks the reply. **Same class at both ends** — one blueprint, used to build the request and again to check the answer. If I ever had two schemas there, that's a copy-paste bug waiting to drift.
->
-> And retry sits above the adapter, not inside it, so "worked first try", "worked after one retry", and "what it cost" stay three separate numbers.
-
-**If they ask where the validation code is.** — the answer is that there isn't any, and that's the point
-
-> There's no second checker. `model_validate_json()` *is* the validation. I never write "is `name` a string, is `age` an int" — the class already declared that, and the declaration is the check.
->
-> One call does three things: parses the JSON, checks types and required fields against the class, and either returns the object or raises `ValidationError`.
->
-> That's why the class pays for itself twice. The same few lines that describe the shape *to the model* are what enforce it *on the way back*. If I found an `if` block below the call re-checking those same rules by hand, I'd delete it — that's the same rule stated twice, and the two copies are free to drift.
-
-**The analogy, if they want it plainer.**
-
-> You draw a form. The adapter mails it and says "fill in *this*, nothing else." The model writes on the form. You check the handwriting against the same form. If it's unreadable you mail it once more — and you note that you paid twice.
-
-**If they ask what actually goes on the request.** — knowing the field names is the tell that you've done it
-
-> OpenAI takes `response_format` with `type: json_schema` and `strict: true`, schema nested inside. Gemini takes `response_schema` — **plus** `response_mime_type` set to `application/json`, and that second field is the one people miss; schema alone is a silent no-op. Anthropic does it through forced tool use — your schema becomes a tool's `input_schema` and you force that tool.
->
-> Three vendors, three field names, three accepted dialects. That's the whole reason the middle layer exists.
-
-**The trap in that step, and it's the one I'm about to hit.**
-
-> `model_json_schema()` gives you a dict the API *may* understand, not one it definitely does. Pydantic emits JSON Schema 2020-12 — `$defs` and `$ref`, `prefixItems`, `anyOf` for nullables — and every vendor accepts some subset of that.
->
-> OpenAI's strict mode has hard entry requirements too: every object needs `additionalProperties: false`, and every property has to be listed in `required`. So an optional field isn't optional — it's required-and-nullable. That's a real constraint on how you write the class, not a detail.
->
-> My evidence schema has a `tuple[str, str]` field, which Pydantic renders as `prefixItems`. That's the least portable keyword I send, and I expect it to be the thing that breaks first.
-
-**A triage rule I'd actually use on a real bug.**
-
-> If you get a `ValidationError` on model output, ask which kind. With the muzzle on, the only errors you should *ever* see are advisory-constraint violations — a string longer than `maxLength`, a list shorter than `minItems` — because those aren't compiled into the grammar.
->
-> So a **shape** error with the flag set — missing key, wrong type, invented field — doesn't mean the model is bad. It means the flag isn't reaching the request. Wrong field name, wrong SDK method, schema rejected and silently ignored. Check the wire before you blame the model.
-
-**If they ask what writing your own adapter actually gains you.** — the trap in this one is answering "more control"
-
-> Not enforcement, which is the thing people assume. The muzzle is identical either way — a wrapper sets the same flag on the same request and gets the same constrained decoding from the provider. Nobody gets a better guarantee by hand-rolling.
->
-> What it gains is visibility. Three things stop being someone else's internals: the retry count, the separation between "the API rejected my schema" and "the model returned garbage", and whether every call reaches my cost ledger. And it costs me a code path per vendor, where their field names and schema dialects are now my bug to get wrong.
->
-> It's only worth that because this project's deliverable *is* the measurements. If I were shipping a feature, I'd use the wrapper and not think about it twice. Knowing where that line sits is the part I'd want to be judged on — not which side I landed on.
-
-**If they push on LangChain specifically.**
-
-> It can do this, but adopting LangChain to set one request flag is a lot of dependency for a small job — and this project already uses LangGraph for orchestration, so I'd be pulling it in for the wrong reason. Different tool, different problem. The orchestration case earns its keep; the structured-output case doesn't.
-
+> Check the actual validation error and the output mode sent in the request. A missing
+> field is possible in Groq JSON mode even when configured correctly. A validation failure
+> alone does not establish whether the cause is the request configuration or the model's answer.
 
 ---
 
@@ -233,33 +160,22 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 
 ## Are your schema constraints actually enforced?
 
-> It depends on the provider and output mode. Groq's Llama JSON mode checks JSON syntax,
-> not required fields or allowed values: `{}` is valid JSON but lacks the fields of an
-> evidence record. Sending the schema in the prompt gives instructions; Pydantic, the
-> Python validation library, checks whether the returned data actually satisfies them.
-
-[Groq Llama capabilities](https://console.groq.com/docs/model/llama-3.3-70b-versatile)
-
-**Gemini uses a different request mechanism.**
+> A schema is a set of rules for the answer: which fields it needs, their types, and limits
+> such as text length. Some rules can be enforced while the model generates; others need
+> checking afterward.
 >
-> Gemini takes the schema in one of two fields. `response_schema` is a restricted OpenAPI
-> subset; `response_json_schema` takes real JSON Schema, which is what Pydantic emits — so
-> tuples, `$ref`, `$defs` and `additionalProperties: false` all go over the wire unmodified.
-> Either one needs the JSON mime type set alongside it, or the schema is silently ignored and
-> you get prose back with no error.
+> Gemini can enforce required fields, data types, and allowed values while generating the answer.
+> Groq's Llama JSON mode only checks JSON formatting: `{}` is valid JSON, but has none of
+> the fields we need. Putting those rules in Groq's prompt asks the model to follow them;
+> it does not guarantee compliance.
 >
-> `maxLength` isn't supported on either. My 400-character cap on observation text isn't
-> enforced at sampling time at all — Pydantic re-checks it on the way back, so an over-long
-> observation surfaces as a validation failure and a retry, not a truncated string.
+> In either case, Pydantic — our Python validation library — checks the returned answer
+> against our rules. For example, an observation longer than 400 characters fails validation;
+> it is not silently shortened. Provider checks reduce mistakes; local validation decides
+> whether the answer is acceptable to our code.
 
-**Why that matters for reading the numbers.**
-
-> A validation failure must be interpreted against the output mode. On Groq JSON mode,
-> a missing field can occur even when the request flag is correct. On Gemini, an over-long
-> observation can expose an unenforced constraint. A parse-success rate alone cannot tell
-> which mechanism caused the failure.
-
-[Groq output-mode guarantees and errors](https://console.groq.com/docs/structured-outputs)
+[Groq JSON mode](https://console.groq.com/docs/structured-outputs) ·
+[Gemini supported rules and validation](https://ai.google.dev/gemini-api/docs/generate-content/structured-output)
 
 ## How do you calculate model cost, and what can that calculation miss?
 

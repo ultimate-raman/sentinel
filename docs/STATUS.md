@@ -18,6 +18,7 @@
 3. **P0.4 — AGENT, after P0.3** — `spike/schema_conformance.py`, now a smoke round-trip plus ~20 calls on the weakest pair. **The keyword-portability worry is resolved and was misplaced** (see Done below): on `response_json_schema`, Gemini supports `prefixItems`, `$ref`/`$defs` and `additionalProperties` by name, so no P0.2 schema needs changing. The live issue is instead **`maxLength`**, which no Gemini schema field supports — the 400-char observation cap is enforced only by Pydantic on return, so part of P0.4's retry rate is that one field and must not be read as model quality
 
 ## Done
+- **Note clarity and instructions (2026-09-01).** Named Gemini's required fields, data types and allowed values explicitly; consolidated overlapping schema explanations and removed conflicting claims. At the human's request, AGENTS.md now requires searching and merging existing notes, concrete wording, minimal corrections and an agent-owned editorial check. Commit and push are explicitly authorised for this documentation revision; runtime remains at `5ea7246`.
 - **Interview-note revision (2026-08-31).** At the human's request, rewrote the cost, retry,
   and model-pinning answers and updated AGENTS.md's notes guidance: completed-project interview
   framing, clear mechanisms and trade-offs, no progress narration or unsupported claims.

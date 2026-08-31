@@ -5,6 +5,12 @@ asked about it. Appended at session end, never reconstructed later.
 
 ## P0.3 — Groq client setup — 2026-08-31
 
+### Note clarity and consolidation — 2026-09-01
+
+**Learned.** A clear explanation names the actual rules — required fields, data types and allowed values — and separates provider checks from local validation.
+**Surprised.** Shortening the answer to "supported schema rules" removed needed information, while older overlapping answers still contradicted the correction.
+**Would be asked.** Why can an answer be valid JSON and still fail our checks?
+
 ### Groq completion unit — 2026-08-31
 
 **Learned.** Groq's Llama JSON object mode checks JSON syntax, while the unchanged Pydantic schema in the system message only instructs the model about fields; the shared caller must validate the answer ([model capabilities](https://console.groq.com/docs/model/llama-3.3-70b-versatile)).
