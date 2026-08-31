@@ -273,6 +273,18 @@ They don't serialize the same. A `Literal` inlines as `enum` in the property; a 
 > The general version: a metric that is correct on your cheap path and wrong on your expensive
 > path is worse than one that is wrong everywhere, because nothing ever contradicts it.
 
+## Why disable the Groq SDK's built-in retries?
+
+> The SDK retries some network and service failures twice by default. That is useful for
+> ordinary applications, but it can hide multiple requests behind one call in my code.
+> I set `max_retries=0` so those failures reach the shared layer directly. That is separate
+> from the retry I plan for an answer that fails validation: that retry feeds the error back
+> to the model, and must stay visible in the attempt count and cost ledger. The client setup
+> is implemented; the shared retry loop and live round-trip proof are still pending.
+
+Source: [Groq Python SDK retry documentation](https://github.com/groq/groq-python#retries),
+also checked against the installed SDK's default and constructor.
+
 ## Why did you pin model versions instead of using the `-latest` aliases?
 
 > Because the ledger stores the string I passed, not the model that served the request. Two runs

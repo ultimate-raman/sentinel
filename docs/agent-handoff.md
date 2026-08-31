@@ -18,6 +18,46 @@ make checkpoint STEP=P1.6      # scaffold a block, then fill the TODOs
 
 ---
 
+## [2026-08-31 23:08 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — preparing the approved client-unit commit and push. The human said "good to go, commit and push"; supersedes the 23:06 block's pending-response and pending-approval state. No new implementation unit started.
+- **Branch:** `master`, tracking `origin/master`
+- **Goal of this step:** One structured call over Gemini and Groq with shared parsing, retry-once-on-parse-failure, and every call ledgered with a real node.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make checkpoint && make verify`. The client unit passed local no-network checks and all 54 existing tests plus lint, format and drift gates before approval; rerun before committing and pushing.
+- **In scope:** The reviewed six files: `sentinel/common/llm.py`, `docs/STATUS.md`, `docs/agent-handoff.md`, `docs/learning-log.md`, `docs/interview-prep.md`, and `docs/what-didnt-work.md`.
+- **Done so far:** `_groq_client` creates and caches a client using existing settings, reports a missing key, and disables SDK retries; learning and diagnosis notes are recorded. The human accepted the unit and authorised commit and push. Use `wip: P0.3` so this partial implementation does not tick the full step.
+- **Not done:** `_groq_complete`, shared `structured_call`, `tests/test_llm.py`, and the live P0.3 proof. This block is written before the commit; inspect git for the resulting commit and remote state.
+- **Last error / blocker:** None active. Earlier shell and line-ending failures were resolved and recorded. No further approval is needed for this unit's commit and push.
+- **Next step:** Explain and write `_groq_complete(...) -> RawCompletion` only, after checking Groq's schema-mode support and error shapes. Continue the one-function teaching pace; do not start it as part of the commit-and-push request.
+- **Dirty files at checkpoint:** The six reviewed files named under In scope, to be included in this approved commit.
+- **HEAD at checkpoint:** `0edac23` — before the approved client-unit commit; previous implementation evidence remains in the older blocks.
+
+## [2026-08-31 23:06 IST] P0.3 — Provider abstraction — OPEN
+
+- **Last tool:** Codex — stopping after the `_groq_client` teaching unit for the human's response, per AGENTS.md §0. No commit authorised or made. Supersedes the 22:57 block below; its earlier implementation and model evidence remains historical context.
+- **Branch:** `master`
+- **Goal of this step:** `sentinel/common/llm.py` — one `structured_call(model_id, schema, system, user)` covering **Gemini** (the whole main path) and **Groq** (the judge only) per ADR-007; retry-once-on-parse-failure; every call ledgered.
+- **Proof line (how this step closes):** all four schemas round-trip through both providers in one test run.
+- **Verify command:** `source scripts/env.sh && make verify`. Local no-network checks passed for lazy construction, a missing-key error, reuse of the same client object, and `max_retries == 0`. These are not the live P0.3 proof.
+- **In scope:** `sentinel/common/llm.py`, later `tests/test_llm.py`, and the required learning/status/handoff notes. Reuse schemas from `agent/schemas.py`; no schema, spec, model-ladder, auth-path or public API changes in this unit.
+- **Done so far:**
+  - Prior committed Gemini adapter and ADR-008 work remains unchanged.
+  - Added the Groq import and `_groq_client()` only: cached at first use, credential from existing settings, explicit missing-key error, SDK automatic transport retries disabled. No network request sent.
+  - Explained decisions before and after writing; recorded the retry distinction in learning-log and interview-prep. Corrected STATUS's stale instruction to write the already implemented Gemini adapter.
+- **Not done:**
+  - `_groq_complete`, `structured_call` (dispatch/parse/retry/ledger), and `tests/test_llm.py` remain unwritten. No live Groq round-trip or full P0.3 proof. Client unit remains uncommitted.
+- **Last error / blocker:** No active technical blocker. A shell override tried WSL and failed before execution; explicit Git Bash from PowerShell resolved it, recorded in what-didnt-work. Human response is required before the next function, and explicit approval before any commit.
+- **Next step:** After the human responds to the client unit, explain and write `_groq_complete(...) -> RawCompletion` only. Verify Groq's current schema-mode support and error shapes before choosing request fields; do not assume the Gemini schema contract or all Groq 400 responses behave identically.
+- **Dirty files at checkpoint:**
+  - `M docs/STATUS.md`
+  - `M docs/interview-prep.md`
+  - `M docs/learning-log.md`
+  - `M sentinel/common/llm.py`
+  - `M docs/agent-handoff.md` (this new block)
+  - `M docs/what-didnt-work.md`
+- **HEAD at checkpoint:** `0edac23` wip: P0.3 ADR-008 -- pin the Gemini model ladder, the 2.5 family having been retired
+
 ## [2026-08-31 22:57 IST] P0.3 — Provider abstraction — OPEN
 
 - **Last tool:** Claude Code — stopped at a unit boundary, awaiting a commit go-ahead. **Supersedes the 00:52 block below**, whose "Next step" (write the Gemini adapter) is now done and whose model assumptions are superseded by ADR-008.

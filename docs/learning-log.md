@@ -3,6 +3,12 @@
 Three sentences per step: what I learned, what surprised me, what I would be
 asked about it. Appended at session end, never reconstructed later.
 
+## P0.3 — Groq client setup — 2026-08-31
+
+**Learned.** `_groq_client()` creates a client only when called and caches it for connection reuse, with the trade-off that credential changes require refreshing settings and clearing the client cache.
+**Surprised.** Groq's installed SDK defaults to two retries for certain transport failures, so `max_retries=0` is necessary to prevent hidden resends beneath Sentinel's own retry and accounting layer ([SDK documentation](https://github.com/groq/groq-python#retries)).
+**Would be asked.** Why distinguish a transport retry, which resends after a network or service failure, from our planned parse retry, which requests a corrected answer after returned text fails validation?
+
 ---
 
 ## F0 · Close the environment gaps — 2026-08-24

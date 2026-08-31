@@ -298,3 +298,18 @@ an ADR, not to a find-and-replace inside a step about transport. Recorded in `ST
 **The general lesson.** A constant that has never been executed is a guess with good formatting.
 These had survived a `make verify` and several sweeps precisely because a price table is data,
 and data is not exercised by tests that only check the code around it.
+
+## P0.3 — shell override reached WSL instead of Git Bash — 2026-08-31
+
+**Symptom.** Verification launched with the tool's `shell` override failed with a WSL
+`execvpe(/bin/bash)` error before Python or checkpoint code ran.
+**Diagnosis.** This was a command-launch failure, not a failed assertion about the Groq client;
+the exact reason the override reached WSL was not investigated.
+**Resolution.** Abandoned that invocation and called `C:\Program Files\Git\bin\bash.exe`
+explicitly from PowerShell, then sourced `scripts/env.sh`, as at session start: the client
+checks and checkpoint scaffold both ran successfully without changing the environment.
+
+**Formatting follow-up.** The first `make verify` passed 54 tests and lint but rejected mixed
+LF/CRLF line endings inserted by the patch in `llm.py`; Ruff normalized that file, and the
+documentation edits were aligned with their original endings while preserving unchanged
+lines, including the older handoff blocks, byte for byte.

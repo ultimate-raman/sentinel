@@ -43,6 +43,7 @@ from functools import lru_cache
 
 from google import genai
 from google.genai import errors, types
+from groq import Groq
 from pydantic import BaseModel
 
 from sentinel.common.config import get_settings
@@ -160,6 +161,28 @@ def _gemini_client() -> genai.Client:
             "not degradable."
         )
     return genai.Client(api_key=key.get_secret_value())
+
+
+@lru_cache(maxsize=1)
+def _groq_client() -> Groq:
+    """Reuse one Groq client, with SDK retries disabled.
+
+    Like the Gemini client, this keeps a connection pool and reads the key once
+    at first use. Changing credentials requires clearing this cache as well as
+    refreshing settings; importing this module does not construct the client.
+
+    Groq otherwise retries some connection and HTTP failures twice internally.
+    Disable those hidden attempts so the shared layer can own retry decisions
+    and accounting. Its later parse retry is separate from a transport retry.
+    """
+    key = get_settings().groq_api_key
+    if key is None:
+        raise RuntimeError(
+            "GROQ_API_KEY is not set -- run `make check-keys`. "
+            "Groq serves Sentinel's judge (ADR-007), so this is fatal, "
+            "not degradable."
+        )
+    return Groq(api_key=key.get_secret_value(), max_retries=0)
 
 
 def _gemini_complete(

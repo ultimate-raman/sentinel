@@ -1,7 +1,7 @@
 # STATUS
 
 **Phase:** F (Foundations) — complete but untagged; Phase 0 underway
-**Current step:** P0.3 (agent work, IN PROGRESS — Gemini adapter written and verified live; ADR-008 pinned the model ladder; `_groq_complete` and `structured_call` next)
+**Current step:** P0.3 (agent work, IN PROGRESS — Gemini adapter written and verified live; ADR-008 pinned the model ladder; `_groq_client` added with SDK retries disabled, checked locally without an API request; `_groq_complete` and `structured_call` next)
 **Read first:** [`AGENTS.md`](../AGENTS.md) — the session contract, tool-agnostic
 **Source spec:** [`docs/SPEC.md`](SPEC.md) · **Ladder:** [`docs/GRANDPLAN.md`](GRANDPLAN.md) · **Checkboxes:** [`PROGRESS.md`](../PROGRESS.md)
 **Session start:** `source scripts/env.sh` first — the toolchain is not on a fresh shell's PATH.
@@ -13,7 +13,7 @@
 > free and a paid tier on one endpoint, so dev→final is a billing change, not a vendor change.
 > ADR-006 is superseded. **The Ollama blocker is gone** — there is no Ollama.
 
-1. **P0.3 — AGENT, in progress** — provider abstraction, `sentinel/common/llm.py`: one `structured_call(model_id, schema, system, user)` over **Gemini and Groq**; retry-once-on-parse-failure; every call ledgered with a real `node`. Proof: all four schemas round-trip through both providers in one test run. **Done so far:** `RawCompletion` and `StructuredResult[T]`, the seam the adapters plug into; `SchemaRejectedError` (failure mode 1 as a type, so the retry loop cannot retry it); `google-genai 2.19.0` installed; the whole repo re-pointed at ADR-007. **Next:** the Gemini adapter — it carries the main path
+1. **P0.3 — AGENT, in progress** — provider abstraction, `sentinel/common/llm.py`: one `structured_call(model_id, schema, system, user)` over **Gemini and Groq**; retry-once-on-parse-failure; every call ledgered with a real `node`. Proof: all four schemas round-trip through both providers in one test run. **Done so far:** `RawCompletion`, `StructuredResult[T]`, `SchemaRejectedError`, the live-checked Gemini adapter, and the locally checked Groq client (lazy construction, connection reuse, missing-key error, SDK retries disabled). **Next:** explain and write `_groq_complete`, one function only; shared dispatch, parse/retry/ledger logic and the provider round-trip tests remain unwritten. The human accepted the client unit and authorised its commit and push on 2026-08-31; P0.3 remains unfinished.
 2. **F0 (finish) — HUMAN** — **tag `v0.0-foundations`** and Phase F closes. Nothing technical is outstanding
 3. **P0.4 — AGENT, after P0.3** — `spike/schema_conformance.py`, now a smoke round-trip plus ~20 calls on the weakest pair. **The keyword-portability worry is resolved and was misplaced** (see Done below): on `response_json_schema`, Gemini supports `prefixItems`, `$ref`/`$defs` and `additionalProperties` by name, so no P0.2 schema needs changing. The live issue is instead **`maxLength`**, which no Gemini schema field supports — the 400-char observation cap is enforced only by Pydantic on return, so part of P0.4's retry rate is that one field and must not be read as model quality
 
